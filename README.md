@@ -1,0 +1,141 @@
+# Gumshoe
+
+**Check any Solana token in 5 seconds.**
+
+Gumshoe gives anyone, including people new to crypto, a plain-English risk check for a Solana token: a score from 0 to 100, a level (HIGH RISK, CAUTION, LOOKS OK) and the reasons behind it, in short sentences. No charts to decode.
+
+It works in three places:
+
+- **Web app**: paste a token address or a ticker and get the full report.
+- **Solana Blink**: the same check inside an X post. Type an address, press *Check token*, and the result appears in the post. Nothing to sign, no transaction.
+- **Share card**: every result has an image card for X.
+
+More in the web app:
+
+- **Wallet scan** (paid plan): every token in a wallet, what it is worth, a risk score for the biggest positions, and an **NFT check** that flags scam airdrops. Your own wallet is included, other wallets cost credits.
+- **Terminal**: every Solana pair, with trending (5m, 1h, 6h, 24h), new pairs, top volume, gainers, losers and most traded lists, search, and a page per pair with the chart, buys and sells per period and a live trades feed.
+- **Portfolio**: your holdings with live prices and profit or loss. Saved only in your browser.
+- **Analysis** (paid plan, free preview): a **Trend Scanner** that scores the 40 most traded Solana tokens on 15m, 1H, 4H, 1D and 1W; **technical analysis on every token** (RSI, MACD, ADX, Supertrend, EMA 20/50, Bollinger, volume, support and resistance, pivots, Fibonacci) with a 0–10 setup confidence in plain English; and a **Pump & Dump** detector for the biggest moves of the last hour.
+- **Explore**: top traded Solana tokens, tokenized stocks and ETFs, and perps markets.
+- **Ask Gumshoe** (paid plan): a chat that answers questions about Solana tokens with live CoinGecko data.
+- **Learn**: plain-English guides to crypto, blockchains, wallets and Solana, plus live news.
+
+**Plans:** browsing is open to everyone: token pages, charts, Explore and the Terminal. Running the Gumshoe risk check on a token needs a connected wallet. **Free plan:** 5 risk checks a day (checking the same token again that day is free), the portfolio and previews of the analysis tools. **Paid plan** (buy a Starter or Plus pack once, with SOL from your wallet): full analysis, wallet scans and NFT checks unlock, and credits cover checks beyond the daily 5. Payments currently run on **Solana devnet** (test mode).
+
+> Not financial advice. Gumshoe shows data and simple rules. It can be wrong. Always do your own research.
+
+## Run it locally
+
+Requirements: Node.js 22 or newer, and a CoinGecko API key (Analyst plan or above for all features; a free Demo key works for the basic check).
+
+```bash
+git clone <this repo>
+cd gumshoe
+npm install
+touch .env.local   # then add the variables below
+npm run dev
+```
+
+Open http://localhost:3000.
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test` (unit tests for the risk score, sign-in, credits, wallet parsing, NFT check, portfolio math, payment verification and the technical indicators, including Wilder's RSI reference values), or all three with `npm run check`.
+
+### Environment variables
+
+| Name | What it is |
+|---|---|
+| `COINGECKO_API_KEY` | Your CoinGecko key. Used only on the server. Never sent to the browser. |
+| `COINGECKO_API_TIER` | `pro` for paid or Analyst keys, `demo` for free Demo keys. |
+| `NEXT_PUBLIC_SITE_URL` | The public URL of the app, used in share links and Blink metadata. |
+| `AI_GATEWAY_API_KEY`, `GUMSHOE_AI_MODEL` | Ask Gumshoe chat through Vercel AI Gateway. |
+| `GUMSHOE_SESSION_SECRET` | Signs wallet sign-in cookies. At least 32 random characters. Required in production for sign-in. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Persistent store for free-check counters and credits. Payments stay off in production without it. |
+| `SOLANA_RPC_URL` | Mainnet RPC for wallet scans. A DAS-capable provider also enables the NFT check. |
+| `SOLANA_DEVNET_RPC_URL` | Optional devnet RPC for payment verification. |
+| `GUMSHOE_TREASURY_DEVNET` | Public devnet address that receives check-pack payments. Empty switches payments off. |
+
+## How CoinGecko API is used
+
+All CoinGecko data is fetched on the server (`src/lib/coingecko/`), cached in memory for 30 seconds to 10 minutes, and never exposed with the key.
+
+| What Gumshoe shows | CoinGecko endpoint |
+|---|---|
+| Price, market cap, FDV, 24h volume, total liquidity | `GET /onchain/networks/solana/tokens/{address}` |
+| Mint and freeze authority, honeypot flag, holder count and distribution, website and socials | `GET /onchain/networks/solana/tokens/{address}/info` |
+| Who holds it (largest wallets) | `GET /onchain/networks/solana/tokens/{address}/top_holders` |
+| Where it trades, pool age, 24h buys and sells, liquidity per pool | `GET /onchain/networks/solana/tokens/{address}/pools` |
+| Price charts from 1 minute to 1 month, line or candles | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{minute,hour,day}` |
+| Trend Scanner and token analysis (15m, 1H, 4H, 1D candles; 1W built from daily) | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{minute,hour,day}` |
+| Terminal lists: trending pairs | `GET /onchain/networks/solana/trending_pools?duration={5m,1h,6h,24h}` |
+| Terminal lists: new, top volume, gainers, losers, most trades | `GET /onchain/pools/megafilter` |
+| Terminal pair page and live trades | `GET /onchain/networks/solana/pools/{pool}`, `GET /onchain/networks/solana/pools/{pool}/trades` |
+| Pump & Dump (biggest 1h moves up and down) | `GET /onchain/pools/megafilter?sort=h1_price_change_percentage_{desc,asc}` |
+| Wallet scan and portfolio prices (up to 50 tokens per call) | `GET /onchain/networks/solana/tokens/multi/{addresses}` |
+| Ticker search (`BONK` → token address) | `GET /onchain/search/pools` |
+| Latest news for the token | `GET /news?coin_id=…` |
+| Explore: Top traded and Top tokens on Solana | `GET /onchain/pools/megafilter` |
+| Explore: tokenized stocks and ETFs | `GET /rwas/markets` |
+| Stock and ETF detail, tokenized versions, chart | `GET /rwas/{id}`, `GET /rwas/{id}/market_chart` |
+| Explore: perps markets, funding, open interest | `GET /derivatives` |
+| Live news and guides (home, token pages, Learn) | `GET /news` |
+
+The risk score (`src/lib/risk/score.ts`) is a small, readable rule set over this data:
+
+| Factor | Effect on the score (starts at 100) |
+|---|---|
+| Honeypot flag | score capped at 15 |
+| Creator can mint more | −25 |
+| Creator can freeze wallets | −20 |
+| Mint or freeze authority unknown | −10, and the score is capped at 69 |
+| Top 10 wallets own >80% / >60% / >40% / >25% | −25 / −18 / −10 / −4 |
+| Liquidity under $10K / $50K / $250K | −25 / −15 / −7 |
+| First pool younger than 1 day / 7 days / 30 days | −15 / −8 / −3 |
+| More than 65% / 55% of 24h trades are sells (min. 50 trades) | −10 / −4 |
+| No trades in 24h | −10 |
+| Almost no activity (24h volume under $1K or under 10 trades) / low (under $10K) | −20 / −8 |
+| Price up 50%+ in 24h with no news this week | −5 |
+
+0–39 = HIGH RISK, 40–69 = CAUTION, 70–100 = LOOKS OK. Every reason shown to the user is built from a real number. If a value is missing, Gumshoe says so instead of guessing. Liquidity-pool and burn wallets are left out of holder concentration when CoinGecko labels them.
+
+## How Solana is used
+
+- **Solana Actions and Blinks** (spec v2.4, `src/app/api/actions/`, `src/app/actions.json/`):
+  - `GET /api/actions/check` returns the Blink with an input field.
+  - `POST /api/actions/check?q=…` runs the check and returns a `post` response whose `links.next` is an inline action with the result: score, level, reasons and a share-card image. This is read-only: no transaction is built and nothing is signed.
+  - `GET /api/actions/t/{address}` returns a Blink that already shows the result for one token. `actions.json` maps every report page (`/t/*`) to it, so a shared report link unfolds as a Blink.
+  - "Full report" uses an `external-link` action.
+- **Onchain token data**: mint authority, freeze authority, holders, pools and trades for Solana tokens (network `solana`), via CoinGecko's onchain API.
+- **Sign in with a wallet** (`src/lib/auth/`): Wallet Standard connect (Jupiter, Phantom, Solflare, Backpack and others), then the wallet signs a one-time message with a server nonce. The server checks the ed25519 signature with `@solana/kit` and sets a signed, HttpOnly session cookie. No transaction, no fee. Nonces are single use.
+- **Wallet scan** (`src/lib/solana/`, `src/lib/wallet.ts`): `getBalance` and `getTokenAccountsByOwner` for the Token and Token-2022 programs, priced with CoinGecko. With a DAS-capable RPC, `getAssetsByOwner` adds every NFT, including compressed NFTs, grouped by collection, with scam airdrops flagged.
+- **Check packs on devnet** (`src/lib/payments/`): Solana Pay style. The server creates a one-time reference address (random bytes, no private key). The wallet sends a SOL transfer that includes that reference. The server reads the transaction from devnet and credits the pack only if the payer signed it, the amount reached the treasury and the reference matches. Each transaction is credited once.
+- Test any Blink without registration at `https://dial.to/?action=solana-action:<app url>/api/actions/check`.
+
+## Project layout
+
+```
+src/app/                 pages, API routes, Blink routes, actions.json
+src/lib/coingecko/       server-only CoinGecko client and endpoint helpers
+src/lib/risk/            risk score (pure function) and unit tests
+src/lib/report.ts        builds a full token report from CoinGecko data
+src/lib/card.tsx         share-card images
+src/lib/auth/            wallet sign-in (nonce, signature check, session cookie)
+src/lib/solana/          read-only Solana RPC, wallet holdings, NFT check
+src/lib/payments/        devnet check-pack payments and their verification
+src/lib/meter.ts         free daily checks and credits
+src/lib/ta/              technical indicators, trend scores, scanner and movers
+src/lib/terminal.ts      Terminal pair lists, pair details and trades
+src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
+```
+
+## Security
+
+- The API key lives only in server environment variables. `.env*` files are git-ignored and never committed.
+- Public endpoints have a per-IP rate limit to protect the API quota.
+- Sign-in asks the wallet to sign a readable message only. It cannot move funds. The only transaction Gumshoe ever asks for is a check-pack payment, which the user sees and approves in the wallet, and it currently runs on devnet.
+- Gumshoe never sees or stores private keys or seed phrases, and never makes trades. "Trade with Jupiter" is a plain link.
+- State-changing endpoints check the request origin. Sessions are HMAC-signed HttpOnly cookies. Token checks need a signed-in wallet; free checks are limited per wallet and per IP (IP addresses are stored only as salted hashes). Plan and credit checks run on the server.
+- The Blink stays free on every plan on purpose (it shows a summary and links to the full report), with its own rate limit. Ask Gumshoe needs the paid plan, checked on the server.
+
+## Data attribution
+
+Data provided by [CoinGecko](https://www.coingecko.com).
