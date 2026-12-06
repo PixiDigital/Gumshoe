@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 
-export function ShareActions({ shareText, pageUrl, blinkUrl }: { shareText: string; pageUrl: string; blinkUrl: string }) {
+/**
+ * Share buttons for a report. The copied link is the report page itself: X shows its card to
+ * everyone, and wallets with Blinks turned on show the Blink (actions.json maps /t/* to it).
+ */
+export function ShareActions({ shareText, pageUrl }: { shareText: string; pageUrl: string }) {
   const [copied, setCopied] = useState(false);
   const intent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}`;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(blinkUrl);
+      await navigator.clipboard.writeText(pageUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Copy this link:", blinkUrl);
+      window.prompt("Copy this link:", pageUrl);
     }
   }
 

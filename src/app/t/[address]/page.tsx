@@ -23,7 +23,7 @@ import { changeClass, fmtCount, fmtPct, fmtUsd, ticker, timeAgo } from "@/lib/fo
 import { buildReport, TokenNotFoundError, type TokenReport } from "@/lib/report";
 import { estimateSellImpactPct, LEVEL_LABEL, SAMPLE_SELL_USD, type ReasonTone } from "@/lib/risk/score";
 import { isSolanaAddress, shortAddress } from "@/lib/solana/address";
-import { blinkUrl, JUPITER_SWAP, reportUrl, SOLSCAN_TOKEN } from "@/lib/site";
+import { JUPITER_SWAP, reportUrl, SOLSCAN_TOKEN } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -191,7 +191,7 @@ function Report({ r, paid, checked }: { r: TokenReport; paid: boolean; checked: 
                 </ul>
               </div>
 
-              <ShareActions shareText={shareText} pageUrl={reportUrl(r.address)} blinkUrl={blinkUrl(r.address)} />
+              <ShareActions shareText={shareText} pageUrl={reportUrl(r.address)} />
               <div className="muted tiny">Not financial advice. Checked {timeAgo(r.checkedAt)}.</div>
             </>
           ) : (
