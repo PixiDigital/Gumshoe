@@ -15,7 +15,7 @@ import { analyzePool } from "@/lib/ta/server";
 import { Suspense } from "react";
 import { ShareActions } from "@/components/ShareActions";
 import { CheckGate } from "@/components/wallet/CheckGate";
-import { currentWallet } from "@/lib/auth/session";
+import { currentWallet, isShareCode, shareCode } from "@/lib/auth/session";
 import { hasChecked, isPaid } from "@/lib/meter";
 import { MissingApiKeyError } from "@/lib/coingecko/http";
 import { LivePrice } from "@/components/LivePrice";
@@ -55,8 +55,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-export default async function ReportPage({ params }: Params) {
+export default async function ReportPage({ params, searchParams }: Params & { searchParams: Promise<{ s?: string | string[] }> }) {
   const { address } = await params;
+  const { s } = await searchParams;
   const r = await getReport(address);
   if (r === "not_found") {
     if (!isSolanaAddress(address)) notFound();
@@ -98,6 +99,10 @@ export default async function ReportPage({ params }: Params) {
       checked = true;
     }
   }
+  // Opened from a shared link: show the check the sharer already ran, without a wallet.
+  const shared = !checked && typeof r !== "string" && isShareCode(r.address, typeof s === "string" ? s : undefined);
+  const code = typeof r !== "string" && (checked || shared) ? shareCode(r.address) : null;
+  const shareUrl = typeof r !== "string" ? (code ? `${reportUrl(r.address)}?s=${code}` : reportUrl(r.address)) : "";
 
   return (
     <>
@@ -111,7 +116,7 @@ export default async function ReportPage({ params }: Params) {
               : "We could not load data for this token right now. Please try again in a minute."}
           </div>
         ) : (
-          <Report r={r} paid={paid} checked={checked} />
+          <Report r={r} paid={paid} checked={checked || shared} shared={shared} shareUrl={shareUrl} />
         )}
       </main>
       <Footer />
@@ -132,7 +137,7 @@ function SignalHead({ title, tone }: { title: string; tone: ReasonTone }) {
   );
 }
 
-function Report({ r, paid, checked }: { r: TokenReport; paid: boolean; checked: boolean }) {
+function Report({ r, paid, checked, shared, shareUrl }: { r: TokenReport; paid: boolean; checked: boolean; shared: boolean; shareUrl: string }) {
   const level = r.risk.level;
   const shareText = `I checked ${ticker(r.symbol)} on Gumshoe: ${r.risk.score}/100 ${LEVEL_LABEL[level]}. ${r.risk.reasons[0]?.text ?? ""}`;
   const topPool = r.pools[0];
@@ -191,7 +196,12 @@ function Report({ r, paid, checked }: { r: TokenReport; paid: boolean; checked: 
                 </ul>
               </div>
 
-              <ShareActions shareText={shareText} pageUrl={reportUrl(r.address)} />
+              <ShareActions shareText={shareText} pageUrl={shareUrl} />
+              {shared ? (
+                <p className="muted small" style={{ margin: 0 }}>
+                  Someone shared this check with you. <Link href="/">Check another token</Link>
+                </p>
+              ) : null}
               <div className="muted tiny">Not financial advice. Checked {timeAgo(r.checkedAt)}.</div>
             </>
           ) : (

@@ -61,6 +61,28 @@ export function readSessionToken(token: string | undefined, now = Date.now()): s
   }
 }
 
+/**
+ * Code added to a shared report link (?s=...). Anyone who opens a link with a valid code sees
+ * that token's risk check without signing in. Signed with the server secret, so it cannot be
+ * made up for other tokens.
+ */
+export function shareCode(address: string): string | null {
+  try {
+    return sign(`share:${address}`).slice(0, 16);
+  } catch {
+    return null;
+  }
+}
+
+export function isShareCode(address: string, code: string | undefined): boolean {
+  if (!code) return false;
+  const expected = shareCode(address);
+  if (!expected) return false;
+  const a = Buffer.from(code);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 /** Wallet address of the signed-in visitor, or null. */
 export async function currentWallet(): Promise<string | null> {
   const jar = await cookies();
