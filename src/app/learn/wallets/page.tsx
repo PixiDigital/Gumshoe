@@ -1,29 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Article } from "@/components/Article";
-import { Footer, Header } from "@/components/Chrome";
-import { WALLET_SECTIONS, WALLETS } from "@/content/solana";
+import { LearnShell } from "@/components/learn/LearnShell";
+import { learnText } from "@/content/learn";
+import { getLearnLang } from "@/lib/learn-lang.server";
 
-export const metadata: Metadata = { title: "Solana wallets", description: "What a wallet is, the types of Solana wallets, and how to choose and use one safely." };
+/** Well-known Solana wallets. Links go to their official sites. */
+const WALLETS = [
+  { name: "Phantom", url: "https://phantom.com" },
+  { name: "Solflare", url: "https://solflare.com" },
+  { name: "Backpack", url: "https://backpack.app" },
+  { name: "Ledger", url: "https://www.ledger.com" },
+];
 
-export default function WalletsPage() {
-  const sections = WALLET_SECTIONS.map((s) =>
+export async function generateMetadata(): Promise<Metadata> {
+  const t = learnText((await getLearnLang()).lang).wallets;
+  return { title: t.metaTitle, description: t.metaDescription };
+}
+
+export default async function WalletsPage() {
+  const { lang, chosen } = await getLearnLang();
+  const all = learnText(lang);
+  const t = all.wallets;
+  const sections = t.sections.map((s) =>
     s.id === "popular"
       ? {
           ...s,
           body: [
             ...s.body,
             <div className="wallet-grid" key="wallets">
-              {WALLETS.map((w) => (
+              {WALLETS.map((w, i) => (
                 <a key={w.name} className="wallet-card" href={w.url} target="_blank" rel="noopener noreferrer">
                   <b>{w.name}</b>
-                  <em>{w.kind}</em>
-                  <span>{w.text}</span>
+                  <em>{t.cards[i]?.kind}</em>
+                  <span>{t.cards[i]?.text}</span>
                 </a>
               ))}
             </div>,
             <p className="source-note" key="note">
-              Listed for information only, not an endorsement. For the full directory of Solana wallets, see{" "}
+              {t.noteBefore}{" "}
               <a href="https://solana.com/wallets" target="_blank" rel="noopener noreferrer">
                 solana.com/wallets
               </a>
@@ -34,28 +49,25 @@ export default function WalletsPage() {
       : s,
   );
   return (
-    <>
-      <Header />
-      <main className="container page">
-        <Article
-          eyebrow="Learn · Wallets"
-          title="Solana wallets,"
-          accent="explained."
-          lead="A wallet is how you hold, send and use crypto on Solana. Here is what wallets do, the different types, how to pick one and how to keep it safe."
-          sections={sections}
-          footer={
-            <div className="actions" style={{ paddingTop: 12 }}>
-              <Link className="btn btn-primary" href="/learn/solana">
-                Learn about Solana
-              </Link>
-              <Link className="btn" href="/#explore">
-                Check a token
-              </Link>
-            </div>
-          }
-        />
-      </main>
-      <Footer />
-    </>
+    <LearnShell lang={lang} chosen={chosen}>
+      <Article
+        eyebrow={t.eyebrow}
+        title={t.title}
+        accent={t.accent}
+        lead={t.lead}
+        tocLabel={all.ui.onThisPage}
+        sections={sections}
+        footer={
+          <div className="actions" style={{ paddingTop: 12 }}>
+            <Link className="btn btn-primary" href="/learn/solana">
+              {all.ui.learnSolana}
+            </Link>
+            <Link className="btn" href="/#explore">
+              {all.ui.checkToken}
+            </Link>
+          </div>
+        }
+      />
+    </LearnShell>
   );
 }

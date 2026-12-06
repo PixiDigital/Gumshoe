@@ -75,6 +75,13 @@ const NECESSARY: Row[] = [
 
 const FUNCTIONAL: Row[] = [
   {
+    name: "gumshoe_lang",
+    provider: `${LEGAL.operator} (${LEGAL.company})`,
+    purpose: "The language you chose for the Learn pages. Created only when you pick a language; sent to our server only so it can show Learn in that language.",
+    type: "HTTP cookie (first party)",
+    duration: "12 months",
+  },
+  {
     name: "gumshoe.portfolio.v1",
     provider: `${LEGAL.operator} (${LEGAL.company})`,
     purpose: "Your Portfolio list: token, amount and buy price. Created only when you add a position. Never sent to our server; only the token addresses are used to fetch prices.",
@@ -145,7 +152,7 @@ const SECTIONS: ArticleSection[] = [
     id: "functional",
     title: "Functional storage",
     body: [
-      "These remember things you chose to do on the site. They are created only when you use the feature and they stay on your device.",
+      "These remember things you chose to do on the site. They are created only when you use the feature.",
       <CookieTable key="f" rows={FUNCTIONAL} />,
     ],
   },

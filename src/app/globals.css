@@ -856,3 +856,16 @@ a[data-href] { cursor: pointer; }
 .cookie-table code { color: var(--yellow-2); font-size: 13px; white-space: nowrap; }
 .cookie-table .table { min-width: 680px; }
 .cookie-table td:nth-child(3) { min-width: 240px; }
+
+/* ───────── Learn language picker ───────── */
+.learn-lang-bar { display: flex; justify-content: flex-end; margin-bottom: -8px; }
+.learn-lang-btn svg { opacity: 0.8; }
+.learn-lang-modal { width: min(420px, 100%); max-height: min(640px, calc(100dvh - 32px)); gap: 10px; }
+.learn-lang-modal p { margin: 0; font-size: 14px; }
+.learn-lang-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; margin: 4px -10px 0; padding: 4px 0 8px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%); }
+.learn-lang-option { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 13px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; transition: background 0.12s, color 0.12s; }
+.learn-lang-option small { color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; }
+.learn-lang-option:hover, .learn-lang-option:focus-visible { background: rgba(255, 255, 255, 0.05); outline: none; }
+.learn-lang-option.active { color: var(--yellow); }
+.learn-lang-option.active .learn-lang-name::after { content: " ✓"; }
+@media (max-width: 480px) { .learn-lang-modal { padding: 18px; } .learn-lang-option { padding: 12px 10px; font-size: 16px; } }

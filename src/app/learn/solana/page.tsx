@@ -2,23 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Article } from "@/components/Article";
 import { AskButton } from "@/components/AskWidget";
-import { Footer, Header } from "@/components/Chrome";
+import { LearnShell } from "@/components/learn/LearnShell";
 import { NewsSection } from "@/components/NewsGrid";
-import { SOLANA_SERIES } from "@/content/solana";
+import { learnText } from "@/content/learn";
 import { getCoinMarkets, getNewsPage } from "@/lib/coingecko/onchain";
 import { changeClass, fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { getLearnLang } from "@/lib/learn-lang.server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Learn about Solana", description: "A 10-part beginner series on Solana with live SOL data, guides and news." };
 
-const LINKS: Record<string, { href: string; label: string }> = {
-  "what-is-solana": { href: "/learn/solana/what-is-solana", label: "Read: What is Solana?" },
-  wallet: { href: "/learn/wallets", label: "Read: Wallets guide" },
-  tokens: { href: "/#explore", label: "Check a token" },
-  safety: { href: "/learn/blockchain#risks", label: "Read: Risks and scams" },
+export async function generateMetadata(): Promise<Metadata> {
+  const t = learnText((await getLearnLang()).lang).solana;
+  return { title: t.metaTitle, description: t.metaDescription };
+}
+
+const LINKS: Record<string, { href: string; key: "whatIs" | "wallets" | "tokens" | "safety" }> = {
+  "what-is-solana": { href: "/learn/solana/what-is-solana", key: "whatIs" },
+  wallet: { href: "/learn/wallets", key: "wallets" },
+  tokens: { href: "/#explore", key: "tokens" },
+  safety: { href: "/learn/blockchain#risks", key: "safety" },
 };
 
 export default async function LearnSolanaPage() {
+  const { lang, chosen } = await getLearnLang();
+  const all = learnText(lang);
+  const t = all.solana;
   const [markets, guides, news] = await Promise.all([
     getCoinMarkets(["solana"]),
     getNewsPage({ coinId: "solana", type: "guides", perPage: 8 }),
@@ -26,14 +34,14 @@ export default async function LearnSolanaPage() {
   ]);
   const sol = markets?.[0] ?? null;
 
-  const sections = SOLANA_SERIES.map((s) =>
+  const sections = t.sections.map((s) =>
     LINKS[s.id]
       ? {
           ...s,
           body: [
-            ...s.body.filter((b) => typeof b !== "string" || !b.startsWith("Read the full") && !b.startsWith("See the Wallets")),
+            ...s.body,
             <Link key="more" className="btn btn-sm" href={LINKS[s.id].href}>
-              {LINKS[s.id].label}
+              {t.links[LINKS[s.id].key]}
             </Link>,
           ],
         }
@@ -41,65 +49,63 @@ export default async function LearnSolanaPage() {
   );
 
   const stats = (
-    <section className="stats" aria-label="SOL live market data">
+    <section className="stats" aria-label={t.stats.aria}>
       <div className="stat">
-        <div className="label">SOL price</div>
+        <div className="label">{t.stats.price}</div>
         <div className="stat-value num">{fmtPrice(sol?.current_price ?? null)}</div>
-        <div className={`stat-sub num ${changeClass(sol?.price_change_percentage_24h ?? null)}`}>{fmtPct(sol?.price_change_percentage_24h ?? null)} 24h</div>
+        <div className={`stat-sub num ${changeClass(sol?.price_change_percentage_24h ?? null)}`}>{fmtPct(sol?.price_change_percentage_24h ?? null)} {t.stats.h24}</div>
       </div>
       <div className="stat">
-        <div className="label">7 days</div>
+        <div className="label">{t.stats.days7}</div>
         <div className={`stat-value num ${changeClass(sol?.price_change_percentage_7d_in_currency ?? null)}`}>{fmtPct(sol?.price_change_percentage_7d_in_currency ?? null)}</div>
       </div>
       <div className="stat">
-        <div className="label">Market cap</div>
+        <div className="label">{t.stats.marketCap}</div>
         <div className="stat-value num">{fmtUsd(sol?.market_cap ?? null)}</div>
-        <div className="stat-sub muted">{sol?.market_cap_rank ? `Rank #${sol.market_cap_rank}` : " "}</div>
+        <div className="stat-sub muted">{sol?.market_cap_rank ? `${t.stats.rank} #${sol.market_cap_rank}` : " "}</div>
       </div>
       <div className="stat">
-        <div className="label">Volume 24h</div>
+        <div className="label">{t.stats.volume}</div>
         <div className="stat-value num">{fmtUsd(sol?.total_volume ?? null)}</div>
       </div>
       <div className="stat">
-        <div className="label">All-time high</div>
+        <div className="label">{t.stats.ath}</div>
         <div className="stat-value num">{fmtPrice(sol?.ath ?? null)}</div>
       </div>
     </section>
   );
 
   return (
-    <>
-      <Header />
-      <main className="container page stack">
-        <Article
-          eyebrow="Learn · Solana · 10-part series"
-          title="Learn about"
-          accent="Solana."
-          lead="Ten short lessons that take you from zero to confident on Solana: wallets, fees, staking, tokens, DeFi, apps and staying safe. Live SOL numbers."
-          aside={stats}
-          sections={sections}
-          footer={
-            <div className="actions" style={{ paddingTop: 12 }}>
-              <Link className="btn btn-primary" href="/#explore">
-                Explore Solana tokens
-              </Link>
-              <Link className="btn" href="/perps/SOL">
-                SOL perps
-              </Link>
-              <AskButton question="Explain Solana to a beginner and what to watch out for" />
-            </div>
-          }
-        />
-        <NewsSection news={guides ?? []} checked title="Solana guides" emptyText={guides === null ? "Guides are not available right now." : "No guides right now."} />
-        <NewsSection news={news ?? []} checked title="Solana news" emptyText={news === null ? "News is not available right now." : "No Solana news right now."} />
-        <p className="source-note">
-          Official resources:{" "}
-          <a href="https://solana.com/learn" target="_blank" rel="noopener noreferrer">
-            solana.com/learn
-          </a>
-        </p>
-      </main>
-      <Footer />
-    </>
+    <LearnShell lang={lang} chosen={chosen} stack>
+      <Article
+        eyebrow={t.eyebrow}
+        title={t.title}
+        accent={t.accent}
+        lead={t.lead}
+        tocLabel={all.ui.onThisPage}
+        aside={stats}
+        sections={sections}
+        footer={
+          <div className="actions" style={{ paddingTop: 12 }}>
+            <Link className="btn btn-primary" href="/#explore">
+              {t.explore}
+            </Link>
+            <Link className="btn" href="/perps/SOL">
+              {t.perps}
+            </Link>
+            <AskButton question={t.askQuestion} />
+          </div>
+        }
+      />
+      {lang !== "en" ? <p className="source-note">{all.ui.englishArticles}</p> : null}
+      <NewsSection news={guides ?? []} checked title={t.guides} emptyText={guides === null ? t.guidesUnavailable : t.noGuides} />
+      <NewsSection news={news ?? []} checked title={t.news} emptyText={news === null ? t.newsUnavailable : t.noNews} />
+      <p className="source-note">
+        {t.official}{" "}
+        <a href="https://solana.com/learn" target="_blank" rel="noopener noreferrer">
+          solana.com/learn
+        </a>
+      </p>
+    </LearnShell>
   );
 }

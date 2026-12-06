@@ -2,45 +2,49 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Article } from "@/components/Article";
 import { AskButton } from "@/components/AskWidget";
-import { Footer, Header } from "@/components/Chrome";
-import { WHAT_IS_SOLANA } from "@/content/solana";
+import { LearnShell } from "@/components/learn/LearnShell";
+import { learnText } from "@/content/learn";
+import { getLearnLang } from "@/lib/learn-lang.server";
 
-export const metadata: Metadata = { title: "What is Solana?", description: "What Solana is, how it works, what SOL is used for and how it compares to other blockchains." };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = learnText((await getLearnLang()).lang).whatIs;
+  return { title: t.metaTitle, description: t.metaDescription };
+}
 
-export default function WhatIsSolanaPage() {
+export default async function WhatIsSolanaPage() {
+  const { lang, chosen } = await getLearnLang();
+  const all = learnText(lang);
+  const t = all.whatIs;
   return (
-    <>
-      <Header />
-      <main className="container page">
-        <Article
-          eyebrow="Learn · Solana"
-          title="What is"
-          accent="Solana?"
-          lead="A fast, low-cost public blockchain for payments, trading, apps and games. Here is how it works and why people use it."
-          sections={WHAT_IS_SOLANA}
-          footer={
-            <>
-              <div className="actions" style={{ paddingTop: 12 }}>
-                <Link className="btn btn-primary" href="/learn/solana">
-                  The full Solana series
-                </Link>
-                <Link className="btn" href="/learn/wallets">
-                  Get a wallet
-                </Link>
-                <AskButton question="What should a beginner know before using Solana?" />
-              </div>
-              <p className="source-note">
-                Want the official version? Read{" "}
-                <a href="https://solana.com/learn/what-is-solana" target="_blank" rel="noopener noreferrer">
-                  What is Solana on solana.com
-                </a>
-                .
-              </p>
-            </>
-          }
-        />
-      </main>
-      <Footer />
-    </>
+    <LearnShell lang={lang} chosen={chosen}>
+      <Article
+        eyebrow={t.eyebrow}
+        title={t.title}
+        accent={t.accent}
+        lead={t.lead}
+        tocLabel={all.ui.onThisPage}
+        sections={t.sections}
+        footer={
+          <>
+            <div className="actions" style={{ paddingTop: 12 }}>
+              <Link className="btn btn-primary" href="/learn/solana">
+                {t.fullSeries}
+              </Link>
+              <Link className="btn" href="/learn/wallets">
+                {t.getWallet}
+              </Link>
+              <AskButton question={t.askQuestion} />
+            </div>
+            <p className="source-note">
+              {t.officialBefore}{" "}
+              <a href="https://solana.com/learn/what-is-solana" target="_blank" rel="noopener noreferrer">
+                {t.officialLink}
+              </a>
+              .
+            </p>
+          </>
+        }
+      />
+    </LearnShell>
   );
 }

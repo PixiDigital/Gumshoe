@@ -13,13 +13,24 @@ function Block({ part }: { part: string | string[] | ReactNode }) {
     return (
       <ul>
         {(part as string[]).map((li) => {
-          const i = li.indexOf(": ");
+          // "Term: text", or "术语：文本" with a full-width colon (Chinese).
+          const ascii = li.indexOf(": ");
+          const wide = li.indexOf("：");
+          const useWide = wide > 0 && (ascii < 0 || wide < ascii);
+          const i = useWide ? wide : ascii;
           return (
             <li key={li}>
               {i > 0 && i < 40 ? (
-                <>
-                  <b>{li.slice(0, i)}:</b> {li.slice(i + 2)}
-                </>
+                useWide ? (
+                  <>
+                    <b>{li.slice(0, i)}：</b>
+                    {li.slice(i + 1)}
+                  </>
+                ) : (
+                  <>
+                    <b>{li.slice(0, i)}:</b> {li.slice(i + 2)}
+                  </>
+                )
               ) : (
                 li
               )}
@@ -41,6 +52,7 @@ export function Article({
   sections,
   aside,
   footer,
+  tocLabel = "On this page",
 }: {
   eyebrow: string;
   title: string;
@@ -49,6 +61,7 @@ export function Article({
   sections: ArticleSection[];
   aside?: ReactNode;
   footer?: ReactNode;
+  tocLabel?: string;
 }) {
   return (
     <div className="article">
@@ -63,8 +76,8 @@ export function Article({
       </header>
       {aside}
       <div className="article-layout">
-        <nav className="toc" aria-label="On this page">
-          <p className="label">On this page</p>
+        <nav className="toc" aria-label={tocLabel}>
+          <p className="label">{tocLabel}</p>
           <ol>
             {sections.map((s) => (
               <li key={s.id}>
