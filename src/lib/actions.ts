@@ -1,5 +1,6 @@
 import "server-only";
 import type { ActionError, ActionGetResponse, LinkedAction, NextAction, PostResponse } from "@solana/actions-spec";
+import { ticker } from "./format";
 import type { TokenReport } from "./report";
 import { LEVEL_LABEL } from "./risk/score";
 import { reportUrl, siteUrl } from "./site";
@@ -62,7 +63,7 @@ export function resultAction(r: TokenReport): NextAction {
   return {
     type: "action",
     icon: `${siteUrl()}/api/card?format=square&address=${r.address}`,
-    title: `$${r.symbol}: ${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
+    title: `${ticker(r.symbol)}:${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
     description: `${r.risk.summary}\n\n${reasonLines(r)}\n\nChecked just now. Not financial advice.`,
     label: "Check another",
     links: {
@@ -77,7 +78,7 @@ export function resultAction(r: TokenReport): NextAction {
 export function postResult(r: TokenReport): PostResponse {
   return {
     type: "post",
-    message: `$${r.symbol}: ${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
+    message: `${ticker(r.symbol)}:${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
     links: { next: { type: "inline", action: resultAction(r) } },
   };
 }

@@ -267,7 +267,7 @@ export interface TokenCandidate {
 
 /**
  * Turn user input (address or ticker) into token candidates.
- * Tickers are not unique: copycats use the same symbol, so we return the most liquid matches.
+ * Tickers are not unique: copycats use the same symbol, so listed tokens come first, then the most liquid matches.
  */
 export async function resolveQuery(raw: string): Promise<TokenCandidate[]> {
   const q = normaliseQuery(raw);
@@ -277,13 +277,20 @@ export async function resolveQuery(raw: string): Promise<TokenCandidate[]> {
   const res = await searchSolanaPools(q);
   if (!res) return [];
   const tokens = new Map<string, TokenCandidate>();
+  // Tokens with a CoinGecko listing. Pools report their own liquidity, which copycat tokens
+  // can inflate, so a listed token wins over an unlisted one with the same ticker.
+  const listed = new Set<string>();
+  // Some tickers carry a leading "$" on chain (dogwifhat is "$WIF").
+  const bare = (s: string) => s.replace(/^\$+/, "").toLowerCase();
+  const want = bare(q);
   for (const pool of res.data) {
     const baseId = pool.relationships?.base_token?.data?.id;
     const tok = res.included?.find((x) => x.type === "token" && x.id === baseId);
     if (!tok || tok.type !== "token") continue;
     const sym = tok.attributes.symbol ?? "";
-    if (sym.toLowerCase() !== q.toLowerCase() && !tok.attributes.name.toLowerCase().includes(q.toLowerCase())) continue;
+    if (bare(sym) !== want && !tok.attributes.name.toLowerCase().includes(want)) continue;
     const liq = num(pool.attributes.reserve_in_usd);
+    if (tok.attributes.coingecko_coin_id) listed.add(tok.attributes.address);
     const prev = tokens.get(tok.attributes.address);
     tokens.set(tok.attributes.address, {
       address: tok.attributes.address,
@@ -295,8 +302,9 @@ export async function resolveQuery(raw: string): Promise<TokenCandidate[]> {
   }
   return [...tokens.values()]
     .sort((a, b) => {
-      const exact = (c: TokenCandidate) => (c.symbol.toLowerCase() === q.toLowerCase() ? 1 : 0);
-      return exact(b) - exact(a) || (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
+      const exact = (c: TokenCandidate) => (bare(c.symbol) === want ? 1 : 0);
+      const isListed = (c: TokenCandidate) => (listed.has(c.address) ? 1 : 0);
+      return exact(b) - exact(a) || isListed(b) - isListed(a) || (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
     })
     .slice(0, 6);
 }

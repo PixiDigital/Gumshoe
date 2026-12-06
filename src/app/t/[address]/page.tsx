@@ -19,7 +19,7 @@ import { currentWallet } from "@/lib/auth/session";
 import { hasChecked, isPaid } from "@/lib/meter";
 import { MissingApiKeyError } from "@/lib/coingecko/http";
 import { LivePrice } from "@/components/LivePrice";
-import { changeClass, fmtCount, fmtPct, fmtUsd, timeAgo } from "@/lib/format";
+import { changeClass, fmtCount, fmtPct, fmtUsd, ticker, timeAgo } from "@/lib/format";
 import { buildReport, TokenNotFoundError, type TokenReport } from "@/lib/report";
 import { estimateSellImpactPct, LEVEL_LABEL, SAMPLE_SELL_USD, type ReasonTone } from "@/lib/risk/score";
 import { isSolanaAddress, shortAddress } from "@/lib/solana/address";
@@ -45,8 +45,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { address } = await params;
   const r = await getReport(address);
   if (typeof r === "string") return { title: "Token check" };
-  const title = `$${r.symbol} · ${r.name}`;
-  const description = `Price, chart, pools and the Gumshoe risk check for $${r.symbol} on Solana.`;
+  const title = `${ticker(r.symbol)} · ${r.name}`;
+  const description = `Price, chart, pools and the Gumshoe risk check for ${ticker(r.symbol)} on Solana.`;
   return {
     title,
     description,
@@ -134,7 +134,7 @@ function SignalHead({ title, tone }: { title: string; tone: ReasonTone }) {
 
 function Report({ r, paid, checked }: { r: TokenReport; paid: boolean; checked: boolean }) {
   const level = r.risk.level;
-  const shareText = `I checked $${r.symbol} on Gumshoe: ${r.risk.score}/100 ${LEVEL_LABEL[level]}. ${r.risk.reasons[0]?.text ?? ""}`;
+  const shareText = `I checked ${ticker(r.symbol)} on Gumshoe: ${r.risk.score}/100 ${LEVEL_LABEL[level]}. ${r.risk.reasons[0]?.text ?? ""}`;
   const topPool = r.pools[0];
   const chartPoolDex = r.pools.find((p) => p.address === r.chartPool)?.dex ?? topPool?.dex ?? null;
   const impactBase = topPool?.liquidityUsd ?? r.liquidityUsd;
@@ -430,7 +430,7 @@ function Report({ r, paid, checked }: { r: TokenReport; paid: boolean; checked: 
             <a className="btn" href={JUPITER_SWAP(r.address)} target="_blank" rel="noopener noreferrer">
               Trade with Jupiter
             </a>
-            <AskButton question={`Is $${r.symbol} (${r.address}) risky?`} />
+            <AskButton question={`Is ${ticker(r.symbol)} (${r.address}) risky?`} />
           </div>
           <p className="muted tiny" style={{ marginBottom: 0 }}>
             Gumshoe never makes trades for you.

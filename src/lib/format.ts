@@ -36,6 +36,11 @@ export function timeAgo(iso: string | null): string {
   return `${Math.round(d / 365)} years ago`;
 }
 
+/** "$BONK" from "BONK" or "$BONK" (some tokens already carry the "$" on chain). */
+export function ticker(symbol: string): string {
+  return `$${symbol.replace(/^\$+/, "")}`;
+}
+
 export function changeClass(n: number | null): string {
   if (n === null || n === 0) return "";
   return n > 0 ? "up" : "down";

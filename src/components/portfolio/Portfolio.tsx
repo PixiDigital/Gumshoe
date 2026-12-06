@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWalletSession } from "@/components/wallet/WalletProvider";
-import { fmtPct, fmtPrice, fmtUsd } from "@/lib/format";
+import { fmtPct, fmtPrice, fmtUsd, ticker } from "@/lib/format";
 import { sanitizePositions, totals, viewPosition, type Position } from "@/lib/portfolio";
 
 const STORAGE_KEY = "gumshoe.portfolio.v1";
@@ -338,7 +338,7 @@ function AddPosition({ onAdd }: { onAdd: (p: Position) => void }) {
           {found.map((t) => (
             <button key={t.address} className="wallet-option" onClick={() => choose(t)}>
               <span className="wallet-name">
-                {t.symbol ? `$${t.symbol}` : t.address.slice(0, 6) + "…"} <span className="muted">{t.name}</span>
+                {t.symbol ? ticker(t.symbol) :t.address.slice(0, 6) + "…"} <span className="muted">{t.name}</span>
               </span>
               <span className="muted">Select</span>
             </button>

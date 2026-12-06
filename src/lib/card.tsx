@@ -2,6 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { ticker } from "./format";
 import type { TokenReport } from "./report";
 import { LEVEL_LABEL, type RiskLevel } from "./risk/score";
 
@@ -80,7 +81,7 @@ export async function renderTokenCard(r: TokenReport, format: CardFormat) {
             <div style={{ display: "flex", fontSize: 20, color: "#8B95A1" }}>out of 100</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: square ? 936 : 720 }}>
-            <div style={{ display: "flex", fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 64, lineHeight: 1 }}>{trim(`$${r.symbol}`, 16)}</div>
+            <div style={{ display: "flex", fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 64, lineHeight: 1 }}>{trim(ticker(r.symbol), 16)}</div>
             <div style={{ display: "flex", fontSize: 32, fontWeight: 600, color }}>{LEVEL_LABEL[r.risk.level]}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {keyReasons.map((reason) => (
