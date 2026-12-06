@@ -63,7 +63,7 @@ export function resultAction(r: TokenReport): NextAction {
   return {
     type: "action",
     icon: `${siteUrl()}/api/card?format=square&address=${r.address}`,
-    title: `${ticker(r.symbol)}:${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
+    title: `${ticker(r.symbol)}: ${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
     description: `${r.risk.summary}\n\n${reasonLines(r)}\n\nChecked just now. Not financial advice.`,
     label: "Check another",
     links: {
@@ -78,7 +78,7 @@ export function resultAction(r: TokenReport): NextAction {
 export function postResult(r: TokenReport): PostResponse {
   return {
     type: "post",
-    message: `${ticker(r.symbol)}:${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
+    message: `${ticker(r.symbol)}: ${r.risk.score}/100 ${LEVEL_LABEL[r.risk.level]}`,
     links: { next: { type: "inline", action: resultAction(r) } },
   };
 }
