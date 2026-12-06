@@ -4,6 +4,7 @@ import { LearnMenu } from "./LearnMenu";
 import { LogoMark } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
 import { WalletButton } from "./wallet/WalletButton";
+import { FREE_PER_DAY } from "@/lib/meter";
 
 
 type Section = "explore" | "top" | "perps" | "terminal" | "analysis" | "ask" | "wallet" | null;
@@ -67,8 +68,8 @@ export function Footer({ about = false }: { about?: boolean }) {
             </h2>
             <p className="tagline">Plain answers, no charts to decode. Who holds it, can you sell it, and what can the creator still do.</p>
             <p>
-              A free tool that tells you, in plain words, whether a Solana token looks risky before you buy it. Paste a token address or a ticker and get a score from 0 to
-              100 with the reasons behind it.
+              A tool that tells you, in plain words, whether a Solana token looks risky before you buy it. Paste a token address or a ticker and get a score from 0 to
+              100 with the reasons behind it. Your first {FREE_PER_DAY} checks every day are free.
             </p>
             <div className="actions">
               <Link className="btn btn-primary btn-sm" href="/#explore">
@@ -101,6 +102,8 @@ export function Footer({ about = false }: { about?: boolean }) {
         <Link href="/terms">Terms</Link>
         {" · "}
         <Link href="/privacy">Privacy</Link>
+        {" · "}
+        <Link href="/cookie-notice">Cookies</Link>
       </div>
     </footer>
   );

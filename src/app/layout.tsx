@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AskWidget } from "@/components/AskWidget";
+import { CookieBanner } from "@/components/CookieBanner";
 import { HideLinkPreview } from "@/components/HideLinkPreview";
 import { RegisterMwa } from "@/components/wallet/RegisterMwa";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
           <AskWidget />
           <HideLinkPreview />
+          <CookieBanner />
         </WalletProvider>
       </body>
     </html>

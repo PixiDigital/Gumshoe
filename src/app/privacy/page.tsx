@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Article, type ArticleSection } from "@/components/Article";
 import { Footer, Header } from "@/components/Chrome";
 import { LEGAL } from "@/lib/legal";
@@ -13,7 +14,7 @@ const SECTIONS: ArticleSection[] = [
     title: "In short",
     body: [
       "Gumshoe has no accounts, no passwords and no email sign-up. You sign in by signing a short message with your Solana wallet. We store as little as we can: your wallet address with your credits, short-lived counters, and a hashed form of your IP address for abuse limits.",
-      "We do not sell data, show ads or use tracking cookies.",
+      "We do not sell data, show ads or use tracking or analytics cookies.",
     ],
   },
   {
@@ -34,7 +35,7 @@ const SECTIONS: ArticleSection[] = [
     id: "device",
     title: "Stored on your device only",
     body: [
-      "Your Portfolio list and the name of the wallet app you last used are kept in your browser's local storage. They never leave your device. Clearing your browser data removes them.",
+      "Your Portfolio list, the name of the wallet app you last used and your cookie choice are kept in your browser's local storage. They never leave your device. Clearing your browser data removes them.",
     ],
   },
   {
@@ -48,7 +49,7 @@ const SECTIONS: ArticleSection[] = [
     id: "ask",
     title: "Ask Gumshoe chat",
     body: [
-      "Questions you type into Ask Gumshoe are sent to an AI model through the Vercel AI Gateway to write the answer. We do not save the conversation; it lives in your browser tab and is gone when you close it. Do not type private information such as seed phrases into the chat. Gumshoe will never ask for them.",
+      "Questions you type into Ask Gumshoe are sent to an OpenAI model through the Vercel AI Gateway to write the answer. We do not save the conversation; it lives in your browser tab and is gone when you close it. Do not type private information such as seed phrases into the chat. Gumshoe will never ask for them.",
     ],
   },
   {
@@ -56,10 +57,16 @@ const SECTIONS: ArticleSection[] = [
     title: "Service providers",
     body: [
       [
-        "Vercel: hosts the site and the Ask Gumshoe AI Gateway. Its servers see your IP address when you load a page.",
-        "Upstash: stores the data listed above.",
-        "CoinGecko and Solana RPC providers: market and blockchain data. They receive token and wallet addresses, not who you are.",
+        "Vercel: hosts the site. Its servers see your IP address when you load a page. It also runs the Vercel AI Gateway that passes Ask Gumshoe questions to the AI model.",
+        "OpenAI: the AI model behind Ask Gumshoe. It receives the questions you type and the token data our tools add to them, not your wallet address.",
+        "Upstash: stores the data listed above (wallet address with credits, counters, hashed IP, payment signatures, sign-in codes).",
+        "CoinGecko: prices, charts, token data and news. Our server sends it token addresses. Your browser also loads token logos and news images from CoinGecko servers, which see your IP address.",
+        "Helius: Solana blockchain data. Our server sends it token addresses and, when you scan a wallet, that wallet address.",
+        "Solana Foundation public RPC: when you buy a check pack, your browser asks it for the latest block before your wallet signs the payment.",
       ],
+      <p key="cookies">
+        The cookies and browser storage we use are listed in the <Link href="/cookie-notice">Cookie Notice</Link>.
+      </p>,
       "When you share a report on X or open a wallet app, that service's own privacy policy applies.",
     ],
   },

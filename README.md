@@ -2,6 +2,15 @@
 
 **Check any Solana token in 5 seconds.**
 
+- **Live app:** https://www.gumshoe-app.fun
+- **Demo video:** _link added at submission_
+- **Hackathon:** Long Tail (CoinGecko API × Superteam), Consumer Apps track
+- **Built:** started on 3 December 2026, during the hackathon. Everything in this repo was built from that date.
+
+| Report in the app | Wallet sign-in (Mobile Wallet Adapter) | Paid with devnet SOL | Share card for X |
+|---|---|---|---|
+| ![Risk report](docs/screenshots/app-report.png) | ![Wallet authorize](docs/screenshots/app-mwa-authorize.png) | ![Credits added](docs/screenshots/app-paid.png) | ![Share card](docs/screenshots/share-card.png) |
+
 Gumshoe gives anyone, including people new to crypto, a plain-English risk check for a Solana token: a score from 0 to 100, a level (HIGH RISK, CAUTION, LOOKS OK) and the reasons behind it, in short sentences. No charts to decode.
 
 It works in three places:
@@ -26,15 +35,19 @@ More in the web app:
 
 ## Run it locally
 
-Requirements: Node.js 22 or newer, and a CoinGecko API key (Analyst plan or above for all features; a free Demo key works for the basic check).
+Requirements: Node.js 26, and a CoinGecko API key (Analyst plan or above for all features; a free Demo key works for the basic check).
 
 ```bash
-git clone <this repo>
-cd gumshoe
+git clone https://github.com/PixiDigital/Gumshoe.git
+cd Gumshoe
 npm install
-touch .env.local   # then add the variables below
+cp .env.example .env.local   # then fill in your own values
 npm run dev
 ```
+
+Only `COINGECKO_API_KEY` is needed to browse and see token data. Wallet sign-in also needs `GUMSHOE_SESSION_SECRET`. Payments need Upstash Redis and `GUMSHOE_TREASURY_DEVNET`.
+
+To try sign-in and payment without a real wallet: use a devnet wallet (Phantom, Solflare or Backpack switched to devnet) and free test SOL from https://faucet.solana.com.
 
 Open http://localhost:3000.
 
@@ -108,6 +121,8 @@ The risk score (`src/lib/risk/score.ts`) is a small, readable rule set over this
 - **Sign in with a wallet** (`src/lib/auth/`): Wallet Standard connect (Jupiter, Phantom, Solflare, Backpack and others), then the wallet signs a one-time message with a server nonce. The server checks the ed25519 signature with `@solana/kit` and sets a signed, HttpOnly session cookie. No transaction, no fee. Nonces are single use.
 - **Wallet scan** (`src/lib/solana/`, `src/lib/wallet.ts`): `getBalance` and `getTokenAccountsByOwner` for the Token and Token-2022 programs, priced with CoinGecko. With a DAS-capable RPC, `getAssetsByOwner` adds every NFT, including compressed NFTs, grouped by collection, with scam airdrops flagged.
 - **Check packs on devnet** (`src/lib/payments/`): Solana Pay style. The server creates a one-time reference address (random bytes, no private key). The wallet sends a SOL transfer that includes that reference. The server reads the transaction from devnet and credits the pack only if the payer signed it, the amount reached the treasury and the reference matches. Each transaction is credited once.
+- **Mobile Wallet Adapter** (`src/components/wallet/RegisterMwa.tsx`): on Android, `@solana-mobile/wallet-standard-mobile` adds "Mobile Wallet Adapter" to the wallet list, so wallet apps on the phone (Seed Vault, Phantom, Solflare) can sign in and pay. The library loads on Android only. Tested on an Android emulator with the Solana Mobile Fake Wallet: authorize, sign-in message, and a devnet check-pack payment.
+- **Coming to Seeker:** a Gumshoe app for the Solana dApp Store is being prepared for submission after the hackathon.
 - Test any Blink without registration at `https://dial.to/?action=solana-action:<app url>/api/actions/check`.
 
 ## Project layout
@@ -129,7 +144,7 @@ src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
 
 ## Security
 
-- The API key lives only in server environment variables. `.env*` files are git-ignored and never committed.
+- The API key lives only in server environment variables. `.env*` files are git-ignored and never committed; the only one in the repo is `.env.example`, with names and no values.
 - Public endpoints have a per-IP rate limit to protect the API quota.
 - Sign-in asks the wallet to sign a readable message only. It cannot move funds. The only transaction Gumshoe ever asks for is a check-pack payment, which the user sees and approves in the wallet, and it currently runs on devnet.
 - Gumshoe never sees or stores private keys or seed phrases, and never makes trades. "Trade with Jupiter" is a plain link.
@@ -138,4 +153,8 @@ src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
 
 ## Data attribution
 
-Data provided by [CoinGecko](https://www.coingecko.com).
+Data provided by [CoinGecko](https://www.coingecko.com). On-chain data powered by the CoinGecko API (GeckoTerminal).
+
+## Legal
+
+[Terms of Use](https://www.gumshoe-app.fun/terms) · [Privacy Policy](https://www.gumshoe-app.fun/privacy) · Support: contact@pixidigital.io
