@@ -8,7 +8,7 @@ import { IconSearch, IconSend } from "./Icons";
 import { LogoMark } from "./Logo";
 
 const SUGGESTIONS = [
-  "Is BONK risky right now?",
+  "Is SOL risky right now?",
   "What are the most traded Solana tokens today?",
   "Explain SOL perps funding right now",
   "Which tokenized stocks are biggest?",
