@@ -97,6 +97,10 @@ export function Footer({ about = false }: { about?: boolean }) {
         <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
           CoinGecko
         </a>
+        {" · "}
+        <Link href="/terms">Terms</Link>
+        {" · "}
+        <Link href="/privacy">Privacy</Link>
       </div>
     </footer>
   );

@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AskWidget } from "@/components/AskWidget";
 import { HideLinkPreview } from "@/components/HideLinkPreview";
+import { RegisterMwa } from "@/components/wallet/RegisterMwa";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
 
 const inter = localFont({
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body>
+        <RegisterMwa />
         <WalletProvider>
           {children}
           <AskWidget />
