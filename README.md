@@ -7,7 +7,7 @@
 - **Hackathon:** Long Tail (CoinGecko API × Superteam), Consumer Apps track
 - **Built:** started on 3 December 2026, during the hackathon. Everything in this repo was built from that date.
 
-| Report in the app | Wallet sign-in (Mobile Wallet Adapter) | Paid with devnet SOL | Share card for X |
+| Report in the app | Wallet sign-in (Mobile Wallet Adapter) | Paid with devnet USDC | Share card for X |
 |---|---|---|---|
 | ![Risk report](docs/screenshots/app-report.png) | ![Wallet authorize](docs/screenshots/app-mwa-authorize.png) | ![Credits added](docs/screenshots/app-paid.png) | ![Share card](docs/screenshots/share-card.png) |
 
@@ -27,9 +27,9 @@ More in the web app:
 - **Analysis** (paid plan, free preview): a **Trend Scanner** that scores the 40 most traded Solana tokens on 15m, 1H, 4H, 1D and 1W; **technical analysis on every token** (RSI, MACD, ADX, Supertrend, EMA 20/50, Bollinger, volume, support and resistance, pivots, Fibonacci) with a 0–10 setup confidence in plain English; and a **Pump & Dump** detector for the biggest moves of the last hour.
 - **Explore**: top traded Solana tokens, tokenized stocks and ETFs, and perps markets.
 - **Ask Gumshoe** (paid plan): a chat that answers questions about Solana tokens with live CoinGecko data.
-- **Learn**: plain-English guides to crypto, blockchains, wallets and Solana, plus live news.
+- **Learn**: simple guides to crypto, blockchains, wallets and Solana, plus live news. The guides come in 13 languages (English, Serbian/Croatian, German, French, Spanish, Brazilian Portuguese, Simplified Chinese, Hungarian, Slovenian, Turkish, Vietnamese, Russian, Ukrainian), picked in a popup and remembered in a first-party cookie.
 
-**Plans:** browsing is open to everyone: token pages, charts, Explore and the Terminal. Running the Gumshoe risk check on a token needs a connected wallet. **Free plan:** 5 risk checks a day (checking the same token again that day is free), the portfolio and previews of the analysis tools. **Paid plan** (buy a Starter or Plus pack once, with SOL from your wallet): full analysis, wallet scans and NFT checks unlock, and credits cover checks beyond the daily 5. Payments currently run on **Solana devnet** (test mode).
+**Plans:** browsing is open to everyone: token pages, charts, Explore and the Terminal. Running the Gumshoe risk check on a token needs a connected wallet. **Free plan:** 5 risk checks a day (checking the same token again that day is free), the portfolio and previews of the analysis tools. **Paid plan** (buy a pack once, with USDC from your wallet, at a fixed price: Starter 5 USDC for 25 credits, Plus 15 USDC for 100 credits): full analysis, wallet scans and NFT checks unlock, and credits cover checks beyond the daily 5. Payments currently run on **Solana devnet** (test mode).
 
 > Not financial advice. Gumshoe shows data and simple rules. It can be wrong. Always do your own research.
 
@@ -45,9 +45,9 @@ cp .env.example .env.local   # then fill in your own values
 npm run dev
 ```
 
-Only `COINGECKO_API_KEY` is needed to browse and see token data. Wallet sign-in also needs `GUMSHOE_SESSION_SECRET`. Payments need Upstash Redis and `GUMSHOE_TREASURY_DEVNET`.
+Only `COINGECKO_API_KEY` is needed to browse and see token data. Wallet sign-in also needs `GUMSHOE_SESSION_SECRET`. Payments need Upstash Redis and `GUMSHOE_TREASURY_DEVNET`, and that address needs a devnet USDC account: send it a little devnet USDC once (the faucet below opens the account).
 
-To try sign-in and payment without a real wallet: use a devnet wallet (Phantom, Solflare or Backpack switched to devnet) and free test SOL from https://faucet.solana.com.
+To try sign-in and payment without a real wallet: use a devnet wallet (Phantom, Solflare or Backpack switched to devnet), free test USDC from https://faucet.circle.com (choose Solana Devnet) and a little test SOL for the network fee from https://faucet.solana.com.
 
 Open http://localhost:3000.
 
@@ -65,7 +65,7 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (unit tests for the risk
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Persistent store for free-check counters and credits. Payments stay off in production without it. |
 | `SOLANA_RPC_URL` | Mainnet RPC for wallet scans. A DAS-capable provider also enables the NFT check. |
 | `SOLANA_DEVNET_RPC_URL` | Optional devnet RPC for payment verification. |
-| `GUMSHOE_TREASURY_DEVNET` | Public devnet address that receives check-pack payments. Empty switches payments off. |
+| `GUMSHOE_TREASURY_DEVNET` | Public devnet wallet address that receives check-pack payments in USDC (into its USDC token account). Empty switches payments off. |
 
 ## How CoinGecko API is used
 
@@ -120,7 +120,7 @@ The risk score (`src/lib/risk/score.ts`) is a small, readable rule set over this
 - **Onchain token data**: mint authority, freeze authority, holders, pools and trades for Solana tokens (network `solana`), via CoinGecko's onchain API.
 - **Sign in with a wallet** (`src/lib/auth/`): Wallet Standard connect (Jupiter, Phantom, Solflare, Backpack and others), then the wallet signs a one-time message with a server nonce. The server checks the ed25519 signature with `@solana/kit` and sets a signed, HttpOnly session cookie. No transaction, no fee. Nonces are single use.
 - **Wallet scan** (`src/lib/solana/`, `src/lib/wallet.ts`): `getBalance` and `getTokenAccountsByOwner` for the Token and Token-2022 programs, priced with CoinGecko. With a DAS-capable RPC, `getAssetsByOwner` adds every NFT, including compressed NFTs, grouped by collection, with scam airdrops flagged.
-- **Check packs on devnet** (`src/lib/payments/`): Solana Pay style. The server creates a one-time reference address (random bytes, no private key). The wallet sends a SOL transfer that includes that reference. The server reads the transaction from devnet and credits the pack only if the payer signed it, the amount reached the treasury and the reference matches. Each transaction is credited once.
+- **Check packs paid in USDC on devnet** (`src/lib/payments/`): Solana Pay style, fixed prices in USDC. The server creates a one-time reference address (random bytes, no private key). The wallet sends an SPL Token `transferChecked` of devnet USDC to the treasury's USDC account, with that reference attached. The USDC mint is fixed in code, and the server derives the treasury's token account itself. It reads the transaction from devnet and credits the pack only if the payer signed it, the token is USDC with 6 decimals, the transfer went to the treasury's USDC account, the amount covers the price, the treasury's USDC balance really grew by it, and the reference matches. Each transaction is credited once. Before paying, the app checks that the wallet holds enough USDC and a little SOL for the fee.
 - **Mobile Wallet Adapter** (`src/components/wallet/RegisterMwa.tsx`): on Android, `@solana-mobile/wallet-standard-mobile` adds "Mobile Wallet Adapter" to the wallet list, so wallet apps on the phone (Seed Vault, Phantom, Solflare) can sign in and pay. The library loads on Android only. Tested on an Android emulator with the Solana Mobile Fake Wallet: authorize, sign-in message, and a devnet check-pack payment.
 - **Coming to Seeker:** a Gumshoe app for the Solana dApp Store is being prepared for submission after the hackathon.
 - Test any Blink without registration at `https://dial.to/?action=solana-action:<app url>/api/actions/check`.
