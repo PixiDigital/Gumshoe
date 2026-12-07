@@ -3,9 +3,9 @@
 **Check any Solana token in 5 seconds.**
 
 - **Live app:** https://www.gumshoe-app.fun
-- **Demo video:** _link added at submission_
+- **Demo video:** https://x.com/PiximanOne/status/2130050964149117009
 - **Hackathon:** Long Tail (CoinGecko API × Superteam), Consumer Apps track
-- **Built:** started on 3 December 2026, during the hackathon. Everything in this repo was built from that date.
+- **Built:** started on 2 December 2026, during the hackathon. Everything in this repo was built from that date.
 
 | Report in the app | Wallet sign-in (Mobile Wallet Adapter) | Paid with devnet USDC | Share card for X |
 |---|---|---|---|
