@@ -36,8 +36,8 @@ const SECTIONS: ArticleSection[] = [
     title: "Check packs and credits",
     body: [
       <p key="pay">
-        Check packs are paid in SOL directly from your wallet, as shown on the <Link href="/pricing">Pricing</Link> page. While Gumshoe is in test mode, payments
-        run on Solana devnet with test SOL that has no value.
+        Check packs are paid in USDC at a fixed price, directly from your wallet, as shown on the <Link href="/pricing">Pricing</Link> page. While Gumshoe is in test mode, payments
+        run on Solana devnet with test USDC that has no value.
       </p>,
       "Blockchain payments cannot be reversed. Credits are added after the payment is confirmed on the blockchain, do not expire, cannot be transferred or exchanged for money, and are lost if you ask us to delete your data. If a payment went through but no credits arrived, write to us with the transaction signature.",
     ],

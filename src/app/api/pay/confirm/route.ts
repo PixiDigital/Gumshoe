@@ -14,12 +14,12 @@ const MESSAGES: Record<string, string> = {
   payer_not_signer: "This transaction was not signed by your signed-in wallet.",
   missing_reference: "This transaction is not the one Gumshoe asked for. Start the payment again.",
   too_old: "This transaction is older than the payment request. Start the payment again.",
-  no_transfer: "No SOL transfer from your wallet to Gumshoe was found in this transaction.",
-  amount_too_low: "The amount sent is lower than the pack price.",
-  balance_not_received: "Gumshoe's wallet did not receive the amount. Paying from the receiving wallet itself does not count.",
+  no_transfer: "No USDC transfer from your wallet to Gumshoe was found in this transaction.",
+  amount_too_low: "The USDC amount sent is lower than the pack price.",
+  balance_not_received: "Gumshoe's USDC account did not receive the amount. Paying from the receiving wallet itself does not count.",
 };
 
-/** POST { reference, signature } -> credits the pack once the devnet transfer is confirmed. */
+/** POST { reference, signature } -> credits the pack once the devnet USDC transfer is confirmed. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin." }, { status: 403 });
   if (!(await allowShared(`payconf:${clientKey(req)}`, 40))) return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });

@@ -42,14 +42,18 @@ export default function PricingPage() {
             Free to start. <span className="grad">Pay as you check.</span>
           </h1>
           <p className="muted">
-            Connect a wallet to start on the free plan. Buy any check pack, once, with SOL straight from your wallet, and you are on the paid plan: wallet
+            Connect a wallet to start on the free plan. Buy any check pack, once, with USDC straight from your wallet, and you are on the paid plan: wallet
             scans unlock and credits cover extra checks. No subscription. Credits never expire.
           </p>
         </div>
 
         <div className="notice warn">
-          <strong>Test mode:</strong> payments run on <strong>Solana devnet</strong> with free test SOL, not real money. Switch your wallet to devnet and get test
-          SOL at{" "}
+          <strong>Test mode:</strong> payments run on <strong>Solana devnet</strong> with free test USDC, not real money. Prices are fixed in USDC. Switch your wallet to
+          devnet, get test USDC at{" "}
+          <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer">
+            faucet.circle.com
+          </a>{" "}
+          (choose Solana Devnet) and a little test SOL for the network fee at{" "}
           <a href="https://faucet.solana.com" target="_blank" rel="noopener noreferrer">
             faucet.solana.com
           </a>
@@ -73,7 +77,7 @@ export default function PricingPage() {
             <section key={p.id} className={`panel plan${p.id === "plus" ? " plan-hot" : ""}`}>
               <p className="label">{p.label}</p>
               <p className="plan-price">
-                {p.sol} <span>SOL</span>
+                {p.usdc} <span>USDC</span>
               </p>
               <p className="plan-credits">{p.credits} credits</p>
               <p className="muted">{p.note}</p>

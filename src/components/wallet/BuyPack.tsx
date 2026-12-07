@@ -13,15 +13,19 @@ import {
   signAndSendTransactionMessageWithSigners,
 } from "@solana/kit";
 import { useWalletAccountTransactionSendingSigner } from "@solana/react";
-import { getTransferSolInstruction } from "@solana-program/system";
+import { findAssociatedTokenPda, getTransferCheckedInstruction, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import type { UiWalletAccount } from "@wallet-standard/react";
 import { useState } from "react";
+import { USDC_DECIMALS, USDC_MINT_DEVNET } from "@/lib/payments/usdc";
 import type { Pack } from "@/lib/pricing";
 import { useWalletSession } from "./WalletProvider";
 
 const DEVNET_RPC = "https://api.devnet.solana.com";
 
-type Intent = { reference: string; treasury: string; lamports: number; credits: number };
+type Intent = { reference: string; treasury: string; treasuryAta: string; mint: string; amount: string; decimals: number; credits: number };
+
+/** Enough devnet SOL for the network fee of one transfer, with room to spare. */
+const MIN_FEE_LAMPORTS = BigInt(20_000);
 
 export function BuyPack({ pack }: { pack: Pack }) {
   const { session, account, openConnect } = useWalletSession();
@@ -100,9 +104,29 @@ function PayButton({ account, pack }: { account: UiWalletAccount; pack: Pack }) 
       const intent = (await ir.json()) as Intent & { error?: string };
       if (!ir.ok) throw new Error(intent.error || "Could not start the payment.");
 
+      // Never pay into anything but the treasury's USDC account derived here, whatever the server sent.
+      const mint = address(USDC_MINT_DEVNET);
+      if (intent.mint !== USDC_MINT_DEVNET || intent.decimals !== USDC_DECIMALS || !/^\d{1,30}$/.test(intent.amount)) throw new Error("Unexpected payment details. Nothing was sent.");
+      const [treasuryAta] = await findAssociatedTokenPda({ owner: address(intent.treasury), mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+      if (treasuryAta !== intent.treasuryAta) throw new Error("Unexpected payment details. Nothing was sent.");
+      const [payerAta] = await findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+      const amount = BigInt(intent.amount);
+
       setStep("sign");
-      const { value: latestBlockhash } = await createSolanaRpc(DEVNET_RPC).getLatestBlockhash().send();
-      const transfer = getTransferSolInstruction({ source: signer, destination: address(intent.treasury), amount: BigInt(intent.lamports) });
+      const rpc = createSolanaRpc(DEVNET_RPC);
+      const [usdcHeld, { value: lamports }] = await Promise.all([
+        rpc
+          .getTokenAccountBalance(payerAta, { commitment: "confirmed" })
+          .send()
+          .then((r) => BigInt(r.value.amount))
+          .catch(() => BigInt(0)),
+        rpc.getBalance(signer.address, { commitment: "confirmed" }).send(),
+      ]);
+      if (usdcHeld < amount) throw new Error(`You need ${pack.usdc} devnet USDC in this wallet. Get test USDC at faucet.circle.com (choose Solana Devnet).`);
+      if (lamports < MIN_FEE_LAMPORTS) throw new Error("You need a little devnet SOL for the network fee. Get some at faucet.solana.com.");
+
+      const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+      const transfer = getTransferCheckedInstruction({ source: payerAta, mint, destination: treasuryAta, authority: signer, amount, decimals: USDC_DECIMALS });
       // Solana Pay style reference: a read-only extra account that ties this transfer to our request.
       const withReference = { ...transfer, accounts: [...transfer.accounts, { address: address(intent.reference), role: AccountRole.READONLY }] };
       const message = pipe(
@@ -127,7 +151,7 @@ function PayButton({ account, pack }: { account: UiWalletAccount; pack: Pack }) 
     }
   }
 
-  const label = { idle: `Pay ${pack.sol} devnet SOL`, intent: "Preparing…", sign: "Approve in your wallet…", confirm: "Confirming on Solana…", done: "Paid" }[step];
+  const label = { idle: `Pay ${pack.usdc} devnet USDC`, intent: "Preparing…", sign: "Approve in your wallet…", confirm: "Confirming on Solana…", done: "Paid" }[step];
   return (
     <div className="stack" style={{ gap: 8 }}>
       {pending && step === "idle" ? (
