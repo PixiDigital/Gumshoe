@@ -10,7 +10,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 /**
  * POST /api/check/run { address }
  * Runs the Gumshoe risk check for one token: spends one free check (or one credit when the
- * free checks are used). Running the same token again the same day costs nothing.
+ * free checks are used). Without a wallet, a few free checks a day are counted per hashed IP.
+ * Running the same token again the same day costs nothing.
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin." }, { status: 403, headers: NO_STORE });
@@ -21,11 +22,10 @@ export async function POST(req: Request) {
   if (!isSolanaAddress(address)) return Response.json({ error: "Not a Solana address." }, { status: 400, headers: NO_STORE });
 
   const wallet = await currentWallet();
-  if (!wallet) return Response.json({ reason: "sign_in" }, { status: 401, headers: NO_STORE });
 
   try {
     const r = await meterTokenView({ wallet, ip: await visitorId() }, address);
-    if (!r.ok) return Response.json({ reason: r.reason, credits: r.credits }, { status: 402, headers: NO_STORE });
+    if (!r.ok) return Response.json({ reason: r.reason, credits: r.credits }, { status: r.reason === "sign_in" ? 401 : 402, headers: NO_STORE });
     return Response.json({ ok: true, via: r.via, freeLeft: r.freeLeft, credits: r.credits }, { headers: NO_STORE });
   } catch (err) {
     console.error("run check failed", err instanceof Error ? err.message : err);

@@ -17,8 +17,8 @@ import { ShareActions } from "@/components/ShareActions";
 import { FundingSection, FundingSectionLocked } from "@/components/FundingSection";
 import { getCachedFunding, type FundingAnalysis } from "@/lib/funding";
 import { CheckGate } from "@/components/wallet/CheckGate";
-import { currentWallet, isShareCode, shareCode } from "@/lib/auth/session";
-import { hasChecked, isPaid } from "@/lib/meter";
+import { currentWallet, isShareCode, shareCode, visitorId } from "@/lib/auth/session";
+import { hasChecked, isPaid, viewerId } from "@/lib/meter";
 import { MissingApiKeyError } from "@/lib/coingecko/http";
 import { LivePrice } from "@/components/LivePrice";
 import { changeClass, fmtCount, fmtPct, fmtUsd, ticker, timeAgo } from "@/lib/format";
@@ -92,9 +92,10 @@ export default async function ReportPage({ params, searchParams }: Params & { se
   const viewerWallet = await currentWallet();
   const paid = await isPaid(viewerWallet);
   let checked = false;
-  if (typeof r !== "string" && viewerWallet) {
+  if (typeof r !== "string") {
     try {
-      checked = await hasChecked(viewerWallet, r.address);
+      // Signed in: the wallet's checks. No wallet: the free checks counted against the hashed IP.
+      checked = await hasChecked(viewerId({ wallet: viewerWallet, ip: await visitorId() }), r.address);
     } catch (err) {
       // If the counter store is down, do not lock people out of a safety check.
       console.error("check lookup failed", err instanceof Error ? err.message : err);

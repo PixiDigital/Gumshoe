@@ -4,7 +4,7 @@ import { LearnMenu } from "./LearnMenu";
 import { LogoMark } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
 import { WalletButton } from "./wallet/WalletButton";
-import { FREE_PER_DAY } from "@/lib/meter";
+import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/meter";
 
 
 type Section = "explore" | "top" | "perps" | "terminal" | "analysis" | "ask" | "wallet" | null;
@@ -36,6 +36,9 @@ export function Header({ active = null }: { active?: Section }) {
           <LearnMenu />
         </nav>
         <div className="header-actions">
+          <Link href="/how-to-use" className="btn btn-sm howto-btn">
+            How to use
+          </Link>
           <WalletButton />
           <MobileMenu />
         </div>
@@ -69,7 +72,7 @@ export function Footer({ about = false }: { about?: boolean }) {
             <p className="tagline">Plain answers, no charts to decode. Who holds it, can you sell it, and what can the creator still do.</p>
             <p>
               A tool that tells you, in plain words, whether a Solana token looks risky before you buy it. Paste a token address or a ticker and get a score from 0 to
-              100 with the reasons behind it. Your first {FREE_PER_DAY} checks every day are free.
+              100 with the reasons behind it. {GUEST_FREE_PER_DAY} checks a day are free with no wallet, {FREE_PER_DAY} a day with a connected wallet.
             </p>
             <div className="actions">
               <Link className="btn btn-primary btn-sm" href="/#explore">

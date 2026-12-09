@@ -13,8 +13,8 @@ import { TradesFeed } from "@/components/terminal/TradesFeed";
 import { CheckGate } from "@/components/wallet/CheckGate";
 import { LivePrice } from "@/components/LivePrice";
 import { age, compact, fmtPrice, Pct, TokenIcon } from "@/components/terminal/bits";
-import { currentWallet } from "@/lib/auth/session";
-import { hasChecked, isPaid } from "@/lib/meter";
+import { currentWallet, visitorId } from "@/lib/auth/session";
+import { hasChecked, isPaid, viewerId } from "@/lib/meter";
 import { JUPITER_SWAP } from "@/lib/site";
 import { isSolanaAddress, shortAddress } from "@/lib/solana/address";
 import { analyzePool } from "@/lib/ta/server";
@@ -37,7 +37,7 @@ export default async function PairPage({ params }: Params) {
   if (!p) notFound();
   const [paid, checked] = await Promise.all([
     isPaid(wallet),
-    wallet && p.base ? hasChecked(wallet, p.base.address).catch(() => false) : Promise.resolve(false),
+    p.base ? hasChecked(viewerId({ wallet, ip: await visitorId() }), p.base.address).catch(() => false) : Promise.resolve(false),
   ]);
   const sym = p.base?.symbol ?? p.name.split("/")[0]?.trim() ?? "?";
   const quote = p.quote?.symbol ?? p.name.split("/")[1]?.trim() ?? "?";

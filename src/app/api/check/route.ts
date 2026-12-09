@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const gate = await meterTokenView({ wallet: await currentWallet(), ip: await visitorId() }, report.address);
     if (!gate.ok) {
       return Response.json(
-        { error: gate.reason === "sign_in" ? "Connect a wallet on the website to check tokens." : "Out of checks. Buy a check pack on the website." },
+        { error: gate.reason === "sign_in" ? "Free checks without a wallet are used for today. Connect a wallet on the website for more." : "Out of checks. Buy a check pack on the website." },
         { status: 402, headers: { "Cache-Control": "no-store" } },
       );
     }

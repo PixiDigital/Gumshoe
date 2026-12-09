@@ -25,7 +25,7 @@ const SECTIONS: ArticleSection[] = [
         "Wallet address: after you sign in, with your credit balance, and whether you bought a check pack. Kept until you ask us to delete it.",
         "Sign-in cookie: one HttpOnly cookie (gs_session) that holds your wallet address and an expiry, signed by our server. It lasts 7 days or until you sign out.",
         "Language cookie: if you choose a language for the Learn pages, one cookie (gumshoe_lang) holds that choice for 12 months. It contains nothing else.",
-        "Usage counters: how many free checks you used today, and which tokens and wallets you already checked or unlocked today. They expire after 2 days.",
+        "Usage counters: how many free checks you used today, and which tokens and wallets you already checked or unlocked today. Without a connected wallet, they are kept against a one-way hash of your IP address, never the IP itself. They expire after 2 days.",
         "Hashed IP address: your IP address is turned into a one-way hash before it is used for rate limits and the daily free-check cap. We never store the raw address. These counters expire within 2 days.",
         "Payments: the transaction signature of each check pack you buy, kept for 90 days so the same payment cannot be used twice. Payments themselves are public on the Solana blockchain.",
         "Sign-in challenges: a one-time code for each sign-in attempt, deleted when used or after a few minutes.",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer, Header } from "@/components/Chrome";
 import { BuyPack } from "@/components/wallet/BuyPack";
-import { FREE_PER_DAY } from "@/lib/meter";
+import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/meter";
 import { PACKS, WALLET_SCAN_COST } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Pricing", description: "Free daily token checks, plus check packs paid on Solana." };
@@ -11,7 +11,7 @@ const FREE = [`${FREE_PER_DAY} token checks every day`, "Portfolio with live pro
 
 type Cell = string | boolean;
 const COMPARE: { feature: string; free: Cell; paid: Cell }[] = [
-  { feature: "Token risk checks", free: `${FREE_PER_DAY} per day`, paid: `${FREE_PER_DAY} per day, then 1 credit each` },
+  { feature: "Token risk checks", free: `${FREE_PER_DAY} per day (${GUEST_FREE_PER_DAY} with no wallet)`, paid: `${FREE_PER_DAY} per day, then 1 credit each` },
   { feature: "Portfolio with live profit and loss", free: true, paid: true },
   { feature: "Explore, Learn and live news", free: true, paid: true },
   { feature: "Blinks on X and share cards", free: true, paid: true },
@@ -43,7 +43,7 @@ export default function PricingPage() {
             Free to start. <span className="grad">Pay as you check.</span>
           </h1>
           <p className="muted">
-            Connect a wallet to start on the free plan. Buy any check pack, once, with USDC straight from your wallet, and you are on the paid plan: wallet
+            Try {GUEST_FREE_PER_DAY} checks a day with no wallet at all. Connect a wallet to start on the free plan. Buy any check pack, once, with USDC straight from your wallet, and you are on the paid plan: wallet
             scans unlock and credits cover extra checks. No subscription. Credits never expire.
           </p>
         </div>
@@ -118,7 +118,8 @@ export default function PricingPage() {
             </table>
           </div>
           <p className="muted tiny" style={{ margin: "12px 0 0" }}>
-            Without a connected wallet you can browse Explore, Learn and news, but token checks need a wallet.
+            Without a connected wallet you can browse Explore, Learn and news and run {GUEST_FREE_PER_DAY} token checks a day. They show the same as the free plan.
+            Not sure where to start? Read <Link href="/how-to-use">How to use Gumshoe</Link>.
           </p>
         </section>
 

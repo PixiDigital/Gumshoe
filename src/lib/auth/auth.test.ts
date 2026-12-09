@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { getAddressFromPublicKey } from "@solana/kit";
 import { createSessionToken, readSessionToken } from "./session";
 import { issueChallenge, verifyChallenge } from "./siws";
-import { addCredits, FREE_PER_DAY, isPaid, markPaid, meterTokenView } from "../meter";
+import { addCredits, FREE_PER_DAY, GUEST_FREE_PER_DAY, freeLeft, isPaid, markPaid, meterTokenView } from "../meter";
 
 // A throwaway Ed25519 key that lives only inside this test process (no funds, never stored).
 async function testSigner() {
@@ -54,10 +54,18 @@ test("session token: round trip, tamper and expiry", () => {
   assert.equal(readSessionToken(undefined), null);
 });
 
-test("meter: no wallet means no checks; wallet gets 5 free a day, repeats are free, then credits", async () => {
+test("meter: no wallet gets 3 free a day per IP, repeats are free, then a wallet is needed", async () => {
   const anon = { wallet: null, ip: "ip-meter-1" };
+  for (let i = 0; i < GUEST_FREE_PER_DAY; i++) assert.equal((await meterTokenView(anon, `g${i}`)).ok, true);
+  assert.equal((await meterTokenView(anon, "g0")).ok && "repeat", "repeat");
   const blocked = await meterTokenView(anon, "tok0");
   assert.equal(!blocked.ok && blocked.reason, "sign_in");
+  assert.equal(await freeLeft(anon), 0);
+  // Another IP still gets its own free checks.
+  assert.equal((await meterTokenView({ wallet: null, ip: "ip-meter-1b" }, "tok0")).ok, true);
+});
+
+test("meter: wallet gets 5 free a day, repeats are free, then credits", async () => {
 
   const signedIn = { wallet: "So11111111111111111111111111111111111111112", ip: "ip-meter-2" };
   for (let i = 0; i < FREE_PER_DAY; i++) assert.equal((await meterTokenView(signedIn, `w${i}`)).ok, true);

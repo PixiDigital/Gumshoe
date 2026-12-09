@@ -6,8 +6,9 @@ import { useWalletSession } from "./wallet/WalletProvider";
 export function SearchForm({ defaultValue = "", large = false }: { defaultValue?: string; large?: boolean }) {
   const id = large ? "q-hero" : "q";
   const { session, openConnect } = useWalletSession();
-  // Token checks need a connected wallet. While the session is still loading, the server-side gate decides.
-  const locked = session !== null && !session.wallet;
+  // Without a wallet a few free checks a day are allowed; once they are used, the next step is connecting one.
+  // While the session is still loading, the server-side gate decides.
+  const locked = session !== null && !session.wallet && session.freeLeft <= 0;
   return (
     <form
       className={`search${large ? " search-lg" : ""}`}

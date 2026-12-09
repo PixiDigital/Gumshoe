@@ -4,8 +4,11 @@ import { kv } from "@/lib/kv";
 /**
  * Free checks and paid credits.
  *
- * - Browsing the site is free. Running the risk check on a token needs a connected wallet;
- *   each wallet gets FREE_PER_DAY checks per day. Checking the same token again the same day is free.
+ * - Browsing the site is free. Without a wallet, a visitor gets GUEST_FREE_PER_DAY checks per day,
+ *   counted against a hashed IP. A connected wallet gets FREE_PER_DAY checks per day.
+ *   Checking the same token again the same day is free.
+ * - All visitors without a wallet share GUEST_GLOBAL_CAP checks per day, so rotating IPs
+ *   (VPNs) cannot run up unlimited checks.
  * - A wallet that bought any check pack is on the paid plan (wallet scans unlocked).
  * - A signed-in wallet that used its free checks spends 1 credit per new token.
  * - Free checks from one IP are capped at IP_FREE_CAP per day, so making new wallets
@@ -14,6 +17,8 @@ import { kv } from "@/lib/kv";
 
 export const FREE_PER_DAY = 5;
 export const IP_FREE_CAP = 15;
+export const GUEST_FREE_PER_DAY = 3;
+export const GUEST_GLOBAL_CAP = 500;
 const DAY_TTL_S = 2 * 86_400;
 
 function day(now = new Date()): string {
@@ -24,6 +29,8 @@ const k = {
   seen: (id: string) => `seen:${day()}:${id}`,
   free: (id: string) => `free:${day()}:${id}`,
   ipFree: (ip: string) => `ipfree:${day()}:${ip}`,
+  guest: (ip: string) => `guestfree:${day()}:${ip}`,
+  guestAll: () => `guestfree:${day()}:all`,
   credits: (wallet: string) => `credits:${wallet}`,
   paid: (wallet: string) => `paid:${wallet}`,
 };
@@ -62,9 +69,25 @@ export async function spendCredits(wallet: string, amount: number): Promise<bool
   return true;
 }
 
+/** The key the viewer's checked tokens are stored under: the wallet, or the hashed IP. */
+export function viewerId(viewer: Viewer): string {
+  return viewer.wallet ?? `ip:${viewer.ip}`;
+}
+
+/** Free checks a day for this viewer: fewer without a wallet. */
+export function freePerDay(viewer: Viewer): number {
+  return viewer.wallet ? FREE_PER_DAY : GUEST_FREE_PER_DAY;
+}
+
+async function guestLeft(ip: string): Promise<number> {
+  const used = Number((await kv.get(k.guest(ip))) ?? 0);
+  const all = Number((await kv.get(k.guestAll())) ?? 0);
+  return Math.max(0, Math.min(GUEST_FREE_PER_DAY - used, GUEST_GLOBAL_CAP - all));
+}
+
 export async function freeLeft(viewer: Viewer): Promise<number> {
-  if (!viewer.wallet) return 0;
-  const id = viewer.wallet ?? `ip:${viewer.ip}`;
+  if (!viewer.wallet) return guestLeft(viewer.ip);
+  const id = viewer.wallet;
   const used = Number((await kv.get(k.free(id))) ?? 0);
   const ipUsed = Number((await kv.get(k.ipFree(viewer.ip))) ?? 0);
   return Math.max(0, Math.min(FREE_PER_DAY - used, IP_FREE_CAP - ipUsed));
@@ -78,7 +101,7 @@ async function bump(key: string): Promise<number> {
 
 /** Records one risk check run and decides whether it is allowed. */
 export async function meterTokenView(viewer: Viewer, token: string): Promise<MeterResult> {
-  if (!viewer.wallet) return { ok: false, reason: "sign_in", freeLeft: 0, credits: 0 };
+  if (!viewer.wallet) return meterGuest(viewer.ip, token);
   const id = viewer.wallet;
   const credits = await getCredits(viewer.wallet);
 
@@ -103,9 +126,26 @@ export async function meterTokenView(viewer: Viewer, token: string): Promise<Met
   return { ok: false, reason: "no_credits", freeLeft: 0, credits };
 }
 
-/** True if this wallet already ran the risk check for this token today (reopening is free). */
-export async function hasChecked(wallet: string, token: string): Promise<boolean> {
-  return kv.sismember(k.seen(wallet), token);
+/** A visitor without a wallet: a few free checks a day per IP, under one shared daily cap. */
+async function meterGuest(ip: string, token: string): Promise<MeterResult> {
+  const id = `ip:${ip}`;
+  if (await kv.sismember(k.seen(id), token)) {
+    return { ok: true, via: "repeat", freeLeft: await guestLeft(ip), credits: 0 };
+  }
+  const used = await bump(k.guest(ip));
+  const all = await bump(k.guestAll());
+  if (used <= GUEST_FREE_PER_DAY && all <= GUEST_GLOBAL_CAP) {
+    await markSeen(id, token);
+    return { ok: true, via: "free", freeLeft: Math.max(0, Math.min(GUEST_FREE_PER_DAY - used, GUEST_GLOBAL_CAP - all)), credits: 0 };
+  }
+  await kv.incrBy(k.guest(ip), -1);
+  await kv.incrBy(k.guestAll(), -1);
+  return { ok: false, reason: "sign_in", freeLeft: 0, credits: 0 };
+}
+
+/** True if this viewer (wallet or hashed IP) already ran the risk check for this token today (reopening is free). */
+export async function hasChecked(id: string, token: string): Promise<boolean> {
+  return kv.sismember(k.seen(id), token);
 }
 
 async function markSeen(id: string, token: string): Promise<void> {

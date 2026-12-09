@@ -7,6 +7,7 @@ import { openAsk } from "./AskWidget";
 import { LEARN_GROUPS } from "./LearnMenu";
 
 const MAIN = [
+  { href: "/how-to-use", label: "How to use" },
   { href: "/#explore", label: "Explore" },
   { href: "/top", label: "Top 100" },
   { href: "/terminal", label: "Terminal" },

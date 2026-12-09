@@ -38,9 +38,10 @@ More in the web app:
 - **Analysis** (paid plan, free preview): a **Trend Scanner** that scores the 40 most traded Solana tokens on 15m, 1H, 4H, 1D and 1W; **technical analysis on every token** (RSI, MACD, ADX, Supertrend, EMA 20/50, Bollinger, volume, support and resistance, pivots, Fibonacci) with a 0–10 setup confidence in plain English; and a **Pump & Dump** detector for the biggest moves of the last hour.
 - **Explore**: top traded Solana tokens, tokenized stocks and ETFs, and perps markets.
 - **Ask Gumshoe** (paid plan): a chat that answers questions about Solana tokens with live CoinGecko data.
+- **How to use** (`/how-to-use`, linked in the header): a step-by-step guide with screenshots for people new to crypto: find a token, run the check, read the score, the plans, and how connecting and signing in with a wallet works and why it is safe.
 - **Learn**: simple guides to crypto, blockchains, wallets and Solana, plus live news. The guides come in 13 languages (English, Serbian/Croatian, German, French, Spanish, Brazilian Portuguese, Simplified Chinese, Hungarian, Slovenian, Turkish, Vietnamese, Russian, Ukrainian), picked in a popup and remembered in a first-party cookie.
 
-**Plans:** browsing is open to everyone: token pages, charts, Explore and the Terminal. Running the Gumshoe risk check on a token needs a connected wallet. **Free plan:** 5 risk checks a day (checking the same token again that day is free), the portfolio and previews of the analysis tools. **Paid plan** (buy a pack once, with USDC from your wallet, at a fixed price: Starter 5 USDC for 25 credits, Plus 15 USDC for 100 credits): full analysis, wallet scans and NFT checks unlock, and credits cover checks beyond the daily 5. Payments currently run on **Solana devnet** (test mode).
+**Plans:** browsing is open to everyone: token pages, charts, Explore and the Terminal. **Without a wallet:** 3 risk checks a day, counted per visitor (by a hashed IP), under one shared daily cap for all visitors without a wallet. **Free plan** (connect a wallet): 5 risk checks a day (checking the same token again that day is free), the portfolio and previews of the analysis tools. **Paid plan** (buy a pack once, with USDC from your wallet, at a fixed price: Starter 5 USDC for 25 credits, Plus 15 USDC for 100 credits): full analysis, wallet scans and NFT checks unlock, and credits cover checks beyond the daily 5. Payments currently run on **Solana devnet** (test mode).
 
 > Not financial advice. Gumshoe shows data and simple rules. It can be wrong. Always do your own research.
 
@@ -160,7 +161,7 @@ src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
 - Public endpoints have a per-IP rate limit to protect the API quota.
 - Sign-in asks the wallet to sign a readable message only. It cannot move funds. The only transaction Gumshoe ever asks for is a check-pack payment, which the user sees and approves in the wallet, and it currently runs on devnet.
 - Gumshoe never sees or stores private keys or seed phrases, and never makes trades. "Trade with Jupiter" is a plain link.
-- State-changing endpoints check the request origin. Sessions are HMAC-signed HttpOnly cookies. Token checks need a signed-in wallet; free checks are limited per wallet and per IP (IP addresses are stored only as salted hashes). Plan and credit checks run on the server.
+- State-changing endpoints check the request origin. Sessions are HMAC-signed HttpOnly cookies. Without a wallet, 3 free checks a day are counted per IP, and all such visitors share one daily cap, so rotating IPs (VPNs) cannot run up unlimited checks. With a wallet, free checks are limited per wallet and per IP. IP addresses are stored only as salted hashes. Plan and credit checks run on the server.
 - The Blink stays free on every plan on purpose (it shows a summary and links to the full report), with its own rate limit. Ask Gumshoe needs the paid plan, checked on the server.
 
 ## Data attribution

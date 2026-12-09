@@ -6,8 +6,8 @@ import { useState } from "react";
 import { useWalletSession } from "./WalletProvider";
 
 /**
- * The "Run Gumshoe risk check" button. Browsing is free; running the check spends one of the
- * 5 free daily checks, then one credit. A token already checked today reopens for free.
+ * The "Run Gumshoe risk check" button. Browsing is free; running the check spends one free check
+ * (3 a day without a wallet, 5 a day with one), then one credit. A token already checked today reopens for free.
  *
  * variant "panel": on the token page, in place of the risk verdict; reloads the page when done.
  * variant "button": a single button (pair page); opens the token's check when done.
@@ -22,9 +22,11 @@ export function CheckGate({ address, variant = "panel", checked = false }: { add
   const freeLeft = session?.freeLeft ?? 0;
   const credits = session?.credits ?? 0;
   const outOfChecks = signedIn && !checked && freeLeft <= 0 && credits <= 0;
+  // No wallet and the free guest checks for today are used: the next step is connecting one.
+  const needsWallet = Boolean(session) && !signedIn && freeLeft <= 0;
 
   async function run() {
-    if (!signedIn) {
+    if (needsWallet) {
       openConnect();
       return;
     }
@@ -53,7 +55,8 @@ export function CheckGate({ address, variant = "panel", checked = false }: { add
 
   let note = " ";
   if (checked) note = "Already checked today. Opening it again is free.";
-  else if (session && !signedIn) note = "Connect a wallet to run checks. The free plan gives you 5 checks every day.";
+  else if (needsWallet) note = "Your 3 free checks without a wallet are used for today. Connect a wallet to get 5 free checks every day.";
+  else if (session && !signedIn) note = `No wallet needed. Uses 1 of your 3 free checks. ${freeLeft} left today.`;
   else if (outOfChecks) note = "Your 5 free checks for today are used and you have no credits left. Free checks come back tomorrow.";
   else if (signedIn && freeLeft > 0) note = `Uses 1 of your free checks. ${freeLeft} left today.`;
   else if (signedIn) note = `Uses 1 credit. ${credits} credit${credits === 1 ? "" : "s"} left.`;
@@ -68,7 +71,7 @@ export function CheckGate({ address, variant = "panel", checked = false }: { add
     </Link>
   ) : (
     <button className="btn btn-primary" onClick={run} disabled={busy || !session}>
-      {busy ? "Checking…" : session && !signedIn ? "Connect wallet to check" : "Run Gumshoe risk check"}
+      {busy ? "Checking…" : needsWallet ? "Connect wallet to check" : "Run Gumshoe risk check"}
     </button>
   );
 
