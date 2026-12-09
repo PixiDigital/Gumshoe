@@ -102,7 +102,9 @@ test("risk: shared funders lower the score, busy funders only a little", () => {
   assert.equal(reason({ ...base, funding: summary({ largestGroup: 4 }) }, "funding")?.tone, "bad");
   assert.equal(scoreToken({ ...base, funding: summary({ largestGroup: 4 }) }).score, 85);
   assert.equal(reason({ ...base, funding: summary({ largestGroup: 2 }) }, "funding")?.tone, "warn");
-  assert.equal(reason({ ...base, funding: summary({ largestBusyGroup: 5 }) }, "funding")?.penalty, 3);
+  assert.equal(reason({ ...base, funding: summary({ largestBusyGroup: 3 }) }, "funding")?.penalty, 4);
+  assert.equal(reason({ ...base, funding: summary({ largestBusyGroup: 7 }) }, "funding")?.tone, "bad");
+  assert.equal(reason({ ...base, funding: summary({ largestBusyGroup: 7 }) }, "funding")?.penalty, 10);
   assert.equal(reason({ ...base, funding: summary({}) }, "funding")?.tone, "good");
   const risky = scoreToken({ ...base, liquidityUsd: 5_000, topPoolLiquidityUsd: 5_000, funding: summary({ largestGroup: 4 }) });
   assert.equal(risky.level, "CAUTION");

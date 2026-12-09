@@ -39,7 +39,7 @@ function ExtLink({ href, children }: { href: string; children: React.ReactNode }
 function GroupTag({ i, busy }: { i: number; busy: boolean }) {
   const color = GROUP_COLORS[i % GROUP_COLORS.length];
   return (
-    <span className="pill" style={{ borderColor: color, color }} title={busy ? "Funded by a very busy wallet (often an exchange)" : "Same funder"}>
+    <span className="pill" style={{ borderColor: color, color }} title={busy ? "Funded by a very busy wallet (an exchange or a bot)" : "Same funder"}>
       {LETTERS[i] ?? i + 1}
     </span>
   );
@@ -68,7 +68,7 @@ function GroupLine({ g, i, wallets }: { g: FundingGroup; i: number; wallets: Tra
       <GroupTag i={i} busy={g.busy} />
       <span>
         <b>{g.wallets.length} wallets</b> got their first SOL from <ExtLink href={SOLSCAN_ACCOUNT(g.funder)}>{shortAddress(g.funder)}</ExtLink>
-        {g.busy ? <span className="muted"> (a very busy wallet, often an exchange)</span> : null}
+        {g.busy ? <span className="muted"> (a very busy wallet: an exchange or a bot)</span> : null}
         {labels.length ? <span className="muted">: {labels.join(", ")}</span> : null}
       </span>
     </li>
@@ -168,7 +168,7 @@ export function FundingSection({ a }: { a: FundingAnalysis | null }) {
         </p>
       ) : null}
       <p className="muted tiny" style={{ marginBottom: 0 }}>
-        &quot;First SOL from&quot; is the wallet that sent this wallet its first SOL. Exchanges also fund many wallets, so a shared source is a warning sign, not proof.
+        &quot;First SOL from&quot; is the wallet that sent this wallet its first SOL. Exchanges and bots fund many wallets, so a shared source is a warning sign, not proof.
         &quot;Too active to trace&quot; means 2,000+ transactions. From public onchain data. Not financial advice.
       </p>
     </section>

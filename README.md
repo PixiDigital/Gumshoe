@@ -13,15 +13,25 @@
 
 Gumshoe gives anyone, including people new to crypto, a plain-English risk check for a Solana token: a score from 0 to 100, a level (HIGH RISK, CAUTION, LOOKS OK) and the reasons behind it, in short sentences. No charts to decode.
 
+The check looks at who holds the supply, **who funded the largest wallets**, whether you can sell, what the creator can still do, and the last 24 hours of trading.
+
 It works in three places:
 
 - **Web app**: paste a token address or a ticker and get the full report.
 - **Solana Blink**: the same check inside an X post. Type an address, press *Check token*, and the result appears in the post. Nothing to sign, no transaction.
 - **Share card**: every result has an image card for X.
 
+### Who funded the wallets
+
+A chart only shows what happened. Gumshoe also looks at **who is behind the wallets**. For the 10 largest holders, and the first buyers of a pool that is less than a day old, it finds the wallet that sent each one its first SOL. When several holders got their first SOL from the same wallet, one person may control all of them. That is the classic setup behind a thin pool that suddenly moves, and the risk score drops.
+
+- **For everyone:** the verdict is part of the risk check, in one sentence, for example *"7 of the top holders and first buyers got their first SOL from the same very busy wallet. Exchanges do that, but so do bot farms."*
+- **Paid plan:** the full view. Every traced wallet, who funded it, how much SOL and when, groups that share a funder (A, B, C), brand-new wallets, and Solscan links to check it yourself.
+
+![Who funded the wallets](docs/screenshots/app-funding.png)
+
 More in the web app:
 
-- **Who funded the wallets** (verdict for everyone, details on the paid plan): for the 10 largest holders, and the first buyers of a pool that is less than a day old, Gumshoe finds the wallet that sent each one its first SOL. When several of them share a funder, one person may control them, and the risk score drops. Paid users see every wallet, its funder, the groups and brand-new wallets, with Solscan links.
 - **Wallet scan** (paid plan): every token in a wallet, what it is worth, a risk score for the biggest positions, and an **NFT check** that flags scam airdrops. Your own wallet is included, other wallets cost credits.
 - **Terminal**: every Solana pair, with trending (5m, 1h, 6h, 24h), new pairs, top volume, gainers, losers and most traded lists, search, and a page per pair with the chart, buys and sells per period and a live trades feed.
 - **Portfolio**: your holdings with live prices and profit or loss. Saved only in your browser.
@@ -122,7 +132,7 @@ The risk score (`src/lib/risk/score.ts`) is a small, readable rule set over this
 - **Sign in with a wallet** (`src/lib/auth/`): Wallet Standard connect (Jupiter, Phantom, Solflare, Backpack and others), then the wallet signs a one-time message with a server nonce. The server checks the ed25519 signature with `@solana/kit` and sets a signed, HttpOnly session cookie. No transaction, no fee. Nonces are single use.
 - **Wallet scan** (`src/lib/solana/`, `src/lib/wallet.ts`): `getBalance` and `getTokenAccountsByOwner` for the Token and Token-2022 programs, priced with CoinGecko. With a DAS-capable RPC, `getAssetsByOwner` adds every NFT, including compressed NFTs, grouped by collection, with scam airdrops flagged.
 - **Check packs paid in USDC on devnet** (`src/lib/payments/`): Solana Pay style, fixed prices in USDC. The server creates a one-time reference address (random bytes, no private key). The wallet sends an SPL Token `transferChecked` of devnet USDC to the treasury's USDC account, with that reference attached. The USDC mint is fixed in code, and the server derives the treasury's token account itself. It reads the transaction from devnet and credits the pack only if the payer signed it, the token is USDC with 6 decimals, the transfer went to the treasury's USDC account, the amount covers the price, the treasury's USDC balance really grew by it, and the reference matches. Each transaction is credited once. Before paying, the app checks that the wallet holds enough USDC and a little SOL for the fee.
-- **Wallet funding trace** (`src/lib/funding.ts`, `src/lib/solana/funding-parse.ts`): standard RPC only. `getSignaturesForAddress` walks back to a wallet's first transactions (up to 2,000), `getTransaction` (jsonParsed) finds the System Program transfer or account creation that sent it its first SOL. Wallets that share a funder are grouped; a funder with 1,000+ transactions in three days is marked as a busy wallet (often an exchange) and counts less. Every trace has a time budget, stops when the RPC rate-limits, and is cached in KV: a wallet's first funder never changes.
+- **Wallet funding trace** (`src/lib/funding.ts`, `src/lib/solana/funding-parse.ts`): standard RPC only. `getSignaturesForAddress` walks back to a wallet's first transactions (up to 2,000), `getTransaction` (jsonParsed) finds the System Program transfer or account creation that sent it its first SOL. Wallets that share a funder are grouped; a funder with 1,000+ transactions in three days is marked as a busy wallet (an exchange or a bot): a small group funded by one counts less, a group of five or more counts as a red flag. Every trace has a time budget, stops when the RPC rate-limits, and is cached in KV: a wallet's first funder never changes.
 - **Mobile Wallet Adapter** (`src/components/wallet/RegisterMwa.tsx`): on Android, `@solana-mobile/wallet-standard-mobile` adds "Mobile Wallet Adapter" to the wallet list, so wallet apps on the phone (Seed Vault, Phantom, Solflare) can sign in and pay. The library loads on Android only. Tested on an Android emulator with the Solana Mobile Fake Wallet: authorize, sign-in message, and a devnet check-pack payment.
 - **Coming to Seeker:** a Gumshoe app for the Solana dApp Store is being prepared for submission after the hackathon.
 - Test any Blink without registration at `https://dial.to/?action=solana-action:<app url>/api/actions/check`.

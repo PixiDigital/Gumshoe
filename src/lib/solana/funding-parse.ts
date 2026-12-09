@@ -125,7 +125,7 @@ export interface FundingGroup {
   funder: string;
   /** Traced wallets in this group (the funder too, when it is itself a traced wallet). */
   wallets: string[];
-  /** The funder is a very busy wallet (often an exchange or a bot). */
+  /** The funder is a very busy wallet (an exchange or a bot). */
   busy: boolean;
 }
 

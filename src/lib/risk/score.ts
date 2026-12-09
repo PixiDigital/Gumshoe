@@ -77,7 +77,7 @@ export const WEIGHTS = {
   sellPressure: { over65: 10, over55: 4, minTrades: 50 },
   noTrading: 10,
   /** Wallets funded by one source. Needs at least minWithFunder traced funders to judge. */
-  funding: { group3: 15, group2: 5, busyGroup: 3, minWithFunder: 3 },
+  funding: { group3: 15, group2: 5, busyBig: 10, busyBigMin: 5, busyGroup: 4, minWithFunder: 3 },
   /** Share of traced wallets first used in the last week. */
   fresh: { minCount: 3, minShare: 0.4, penalty: 6 },
   activity: { deadVolumeUsd: 1_000, deadTrades: 10, dead: 20, lowVolumeUsd: 10_000, low: 8 },
@@ -241,8 +241,10 @@ export function scoreToken(input: RiskInput): RiskResult {
       add("funding", "bad", `${f.largestGroup} of the ${who} got their first SOL from the same wallet. One person may control them.`, w.group3);
     } else if (f.largestGroup === 2) {
       add("funding", "warn", `2 of the ${who} got their first SOL from the same wallet.`, w.group2);
+    } else if (f.largestBusyGroup >= w.busyBigMin) {
+      add("funding", "bad", `${f.largestBusyGroup} of the ${who} got their first SOL from the same very busy wallet. Exchanges do that, but so do bot farms.`, w.busyBig);
     } else if (f.largestBusyGroup >= 3) {
-      add("funding", "warn", `${f.largestBusyGroup} of the ${who} were funded by the same very busy wallet. That is often an exchange, but can be a bot.`, w.busyGroup);
+      add("funding", "warn", `${f.largestBusyGroup} of the ${who} got their first SOL from the same very busy wallet, an exchange or a bot.`, w.busyGroup);
     } else if (f.withFunder >= w.minWithFunder) {
       add("funding", "good", `The ${f.withFunder} ${who} we traced got their first SOL from different wallets.`);
     } else if (!f.complete) {

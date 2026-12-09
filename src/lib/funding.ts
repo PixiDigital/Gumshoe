@@ -30,7 +30,9 @@ const MAX_WALLETS = 18;
 const MAX_SIG_PAGES = 2;
 /** Oldest transactions we read to find the first SOL that came in. */
 const OLDEST_TXS = 4;
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
+/** Rate-limit answers we accept (each followed by a short pause) before stopping the trace. */
+const MAX_BUSY_HITS = 3;
 const DEFAULT_BUDGET_MS = 8_000;
 /** Extra time for the "is this funder an exchange or bot" check after tracing. */
 const BUSY_CHECK_MS = 1_500;
@@ -67,19 +69,29 @@ export interface FundingInput {
 
 class OutOfTime extends Error {}
 
-type Ctx = { deadline: number; stopped: boolean };
+type Ctx = { deadline: number; stopped: boolean; busyHits: number };
 
 type SigInfo = { signature: string; blockTime?: number | null; err?: unknown };
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function call<T>(ctx: Ctx, method: string, params: unknown[]): Promise<T> {
-  const left = ctx.deadline - Date.now();
-  if (ctx.stopped || left < 400) throw new OutOfTime();
-  try {
-    return await rpc<T>(method, params, { timeoutMs: Math.min(left, 8_000) });
-  } catch (err) {
-    // Rate limited: stop the whole trace instead of hammering the provider.
-    if (err instanceof RpcBusyError) ctx.stopped = true;
-    throw err;
+  for (;;) {
+    const left = ctx.deadline - Date.now();
+    if (ctx.stopped || left < 400) throw new OutOfTime();
+    try {
+      return await rpc<T>(method, params, { timeoutMs: Math.min(left, 8_000) });
+    } catch (err) {
+      if (!(err instanceof RpcBusyError)) throw err;
+      // Rate limited: back off a little, and stop the whole trace after a few hits
+      // instead of hammering the provider.
+      ctx.busyHits++;
+      if (ctx.busyHits >= MAX_BUSY_HITS) {
+        ctx.stopped = true;
+        throw err;
+      }
+      await pause(700 * ctx.busyHits);
+    }
   }
 }
 
@@ -212,7 +224,7 @@ export async function analyzeFunding(input: FundingInput, budgetMs = DEFAULT_BUD
     return null;
   }
 
-  const ctx: Ctx = { deadline: Date.now() + budgetMs, stopped: false };
+  const ctx: Ctx = { deadline: Date.now() + budgetMs, stopped: false, busyHits: 0 };
   await pool(wallets, CONCURRENCY, async (w) => {
     try {
       w.funding = await traceWallet(ctx, w.address);
@@ -224,7 +236,7 @@ export async function analyzeFunding(input: FundingInput, budgetMs = DEFAULT_BUD
   // Shared funders: check whether they are busy wallets (exchange or bot).
   const shared = groupByFunder(wallets);
   const busy = new Set<string>();
-  const busyCtx: Ctx = { deadline: Math.max(ctx.deadline, Date.now()) + BUSY_CHECK_MS, stopped: ctx.stopped };
+  const busyCtx: Ctx = { deadline: Math.max(ctx.deadline, Date.now()) + BUSY_CHECK_MS, stopped: ctx.stopped, busyHits: ctx.busyHits };
   await pool(shared, CONCURRENCY, async (g) => {
     try {
       if (await isBusyWallet(busyCtx, g.funder)) busy.add(g.funder);
