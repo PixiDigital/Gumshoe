@@ -306,6 +306,11 @@ const sections: ArticleSection[] = [
         <li>Your wallet then asks you to sign a message. Read it, then click Sign (some wallets say Approve or Confirm).</li>
         <li>Done. The window closes and your short wallet address appears at the top right, with your free checks for today.</li>
       </ol>,
+      <p key="phone" className="notice">
+        <b>On a phone:</b> your wallet is an app, not part of the browser. In the Connect a wallet window, tap <b>Phantom</b> or <b>Solflare</b> (it says Open in
+        app). Gumshoe opens inside the wallet app&apos;s own browser, and you connect and sign there. On Android you can also tap <b>Wallet app on this phone</b>{" "}
+        to stay in your normal browser.
+      </p>,
       <Shot key="connect" src="connect" alt="The Connect a wallet window with the list of wallets">
         The Connect a wallet window. Wallets you have installed can be clicked. A wallet that is not in your browser yet shows <b>Install</b>, which opens its official
         website.

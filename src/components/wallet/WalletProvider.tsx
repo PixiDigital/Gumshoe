@@ -39,6 +39,14 @@ function toBase64(bytes: Uint8Array): string {
  */
 const WALLET_NAME_KEY = "gumshoe:wallet-name";
 
+/** Name the Mobile Wallet Adapter registers under on Android (see RegisterMwa). */
+const MWA_NAME = "Mobile Wallet Adapter";
+
+/** Phones and tablets: wallets there are apps, not browser extensions. */
+function isPhone(): boolean {
+  return typeof navigator !== "undefined" && /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
 function rememberedWalletName(): string | null {
   try {
     return window.localStorage.getItem(WALLET_NAME_KEY);
@@ -175,6 +183,10 @@ function ConnectDialog({
 }) {
   const wallets = useSolanaWallets();
   const [account, setAccount] = useState<UiWalletAccount | null>(null);
+  const phone = isPhone();
+  const mwa = wallets.find((w) => w.name === MWA_NAME) ?? null;
+  // A wallet built into this browser (an extension, or the wallet app's own browser).
+  const injected = wallets.some((w) => w.name !== MWA_NAME);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -202,13 +214,40 @@ function ConnectDialog({
         ) : (
           <div className="stack" style={{ gap: 10 }}>
             <p className="muted">
-              {wallets.length
-                ? "Pick your wallet. Next you sign a short message to prove it is yours. No transaction, no fee."
-                : "No Solana wallet found in this browser. Install one, then reload this page."}
+              {phone && !injected
+                ? "On a phone, your wallet is an app. Tap your wallet below: Gumshoe opens inside the wallet app, and you sign in there. No transaction, no fee."
+                : wallets.length
+                  ? "Pick your wallet. Next you sign a short message to prove it is yours. No transaction, no fee."
+                  : "No Solana wallet found in this browser. Install one, then reload this page."}
             </p>
             <div className="wallet-list">
+              {mwa ? (
+                <WalletOption
+                  key={mwa.name}
+                  wallet={mwa}
+                  icon={mwa.icon}
+                  label="Wallet app on this phone"
+                  onConnected={(acc) => {
+                    onConnected(acc);
+                    if (acc.address === signedInWallet) onClose();
+                    else setAccount(acc);
+                  }}
+                />
+              ) : null}
               {KNOWN_WALLETS.map((k) => {
                 const installed = wallets.find((w) => w.name.toLowerCase().includes(k.name.toLowerCase()));
+                // On a phone, open this page inside the wallet app's own browser, where the wallet is built in.
+                if (!installed && phone && k.browse) {
+                  return (
+                    <a key={k.name} className="wallet-option" href={k.browse(window.location.href, window.location.origin)}>
+                      <span className="wallet-name">
+                        <WalletIcon src={k.icon} name={k.name} />
+                        {k.name}
+                      </span>
+                      <span className="muted">Open in app ↗</span>
+                    </a>
+                  );
+                }
                 return installed ? (
                   <WalletOption
                     key={k.name}
@@ -232,7 +271,7 @@ function ConnectDialog({
                 );
               })}
               {wallets
-                .filter((w) => !KNOWN_WALLETS.some((k) => w.name.toLowerCase().includes(k.name.toLowerCase())))
+                .filter((w) => w !== mwa && !KNOWN_WALLETS.some((k) => w.name.toLowerCase().includes(k.name.toLowerCase())))
                 .map((w) => (
                   <WalletOption
                     key={w.name}
@@ -255,7 +294,17 @@ function ConnectDialog({
   );
 }
 
-function WalletOption({ wallet, icon, onConnected }: { wallet: UiWallet; icon: string; onConnected: (acc: UiWalletAccount) => void }) {
+function WalletOption({
+  wallet,
+  icon,
+  label,
+  onConnected,
+}: {
+  wallet: UiWallet;
+  icon: string;
+  label?: string;
+  onConnected: (acc: UiWalletAccount) => void;
+}) {
   const [isConnecting, connect] = useConnect(wallet);
   const [error, setError] = useState("");
   return (
@@ -279,7 +328,7 @@ function WalletOption({ wallet, icon, onConnected }: { wallet: UiWallet; icon: s
       <span className="wallet-name">
         {/* Wallet icons come from the wallet extension itself as data URIs. */}
         <WalletIcon src={icon} name={wallet.name} />
-        {wallet.name}
+        {label ?? wallet.name}
       </span>
       <span className="muted">{isConnecting ? "Connecting…" : error || "Connect"}</span>
     </button>
