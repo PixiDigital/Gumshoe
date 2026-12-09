@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (!(await allowShared(`card:${clientKey(req)}`, 40))) return new Response("Too many requests", { status: 429 });
 
   try {
-    const report = await buildReport(address);
+    const report = await buildReport(address, { funding: "cached" });
     const img = await renderTokenCard(report, format);
     for (const [k, v] of Object.entries(cacheHeaders)) img.headers.set(k, v);
     return img;

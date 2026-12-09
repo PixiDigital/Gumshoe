@@ -17,6 +17,7 @@ const COMPARE: { feature: string; free: Cell; paid: Cell }[] = [
   { feature: "Blinks on X and share cards", free: true, paid: true },
   { feature: "Trend Scanner (5 timeframes)", free: "Top 5 tokens", paid: "All 40, sort and search" },
   { feature: "Technical analysis on every token", free: false, paid: "RSI, MACD, ADX, Supertrend, levels" },
+  { feature: "Who funded the wallets", free: "Verdict in the risk check", paid: "Every wallet, shared funders, new wallets" },
   { feature: "Pump & Dump detector", free: "Top 3 of each list", paid: "20 pumping + 20 dumping" },
   { feature: "Ask Gumshoe chat", free: false, paid: "Included" },
   { feature: "Scan your own wallet", free: false, paid: "Included" },

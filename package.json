@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --conditions=react-server --import tsx --test src/lib/risk/score.test.ts src/lib/auth/auth.test.ts src/lib/solana/holdings.test.ts src/lib/portfolio.test.ts src/lib/solana/nfts.test.ts src/lib/payments/verify.test.ts src/lib/ta/ta.test.ts src/components/terminal/bits.test.ts",
+    "test": "node --conditions=react-server --import tsx --test src/lib/risk/score.test.ts src/lib/auth/auth.test.ts src/lib/solana/holdings.test.ts src/lib/portfolio.test.ts src/lib/solana/nfts.test.ts src/lib/payments/verify.test.ts src/lib/solana/funding.test.ts src/lib/ta/ta.test.ts src/components/terminal/bits.test.ts",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

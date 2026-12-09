@@ -11,6 +11,8 @@
  *  70-100 LOOKS OK
  */
 
+import type { FundingSummary } from "../solana/funding-parse";
+
 export type RiskLevel = "HIGH_RISK" | "CAUTION" | "LOOKS_OK";
 export type ReasonTone = "bad" | "warn" | "good" | "unknown";
 
@@ -40,6 +42,8 @@ export interface RiskInput {
   priceChange24hPct: number | null;
   /** Number of news articles in the last 7 days, null if we cannot check. */
   recentNewsCount: number | null;
+  /** Who funded the largest wallets. Undefined or null when not traced. */
+  funding?: FundingSummary | null;
 }
 
 export interface RiskReason {
@@ -72,6 +76,10 @@ export const WEIGHTS = {
   age: { under24h: 15, under7d: 8, under30d: 3 },
   sellPressure: { over65: 10, over55: 4, minTrades: 50 },
   noTrading: 10,
+  /** Wallets funded by one source. Needs at least minWithFunder traced funders to judge. */
+  funding: { group3: 15, group2: 5, busyGroup: 3, minWithFunder: 3 },
+  /** Share of traced wallets first used in the last week. */
+  fresh: { minCount: 3, minShare: 0.4, penalty: 6 },
   activity: { deadVolumeUsd: 1_000, deadTrades: 10, dead: 20, lowVolumeUsd: 10_000, low: 8 },
   pumpNoNews: { pct: 50, penalty: 5 },
 } as const;
@@ -224,7 +232,31 @@ export function scoreToken(input: RiskInput): RiskResult {
     }
   }
 
-  // 8. Big pump with no news.
+  // 8. Who funded the largest wallets (and the first buyers of a brand-new pool).
+  const f = input.funding;
+  if (f && f.attempted > 0) {
+    const w = WEIGHTS.funding;
+    const who = f.earlyBuyers > 0 ? "top holders and first buyers" : "top holders";
+    if (f.largestGroup >= 3) {
+      add("funding", "bad", `${f.largestGroup} of the ${who} got their first SOL from the same wallet. One person may control them.`, w.group3);
+    } else if (f.largestGroup === 2) {
+      add("funding", "warn", `2 of the ${who} got their first SOL from the same wallet.`, w.group2);
+    } else if (f.largestBusyGroup >= 3) {
+      add("funding", "warn", `${f.largestBusyGroup} of the ${who} were funded by the same very busy wallet. That is often an exchange, but can be a bot.`, w.busyGroup);
+    } else if (f.withFunder >= w.minWithFunder) {
+      add("funding", "good", `The ${f.withFunder} ${who} we traced got their first SOL from different wallets.`);
+    } else if (!f.complete) {
+      add("funding", "unknown", `We have not finished tracing who funded the ${who} yet. Check again in a minute.`);
+    } else {
+      add("funding", "unknown", `We could trace who funded only ${f.withFunder} of ${f.attempted} ${who}. Most are too active to trace.`);
+    }
+    const fr = WEIGHTS.fresh;
+    if (f.traced > 0 && f.freshWallets >= fr.minCount && f.freshWallets / f.traced >= fr.minShare) {
+      add("fresh", "warn", `${f.freshWallets} of the ${who} are brand-new wallets, first used this week.`, fr.penalty);
+    }
+  }
+
+  // 9. Big pump with no news.
   if (
     input.priceChange24hPct !== null &&
     input.priceChange24hPct >= WEIGHTS.pumpNoNews.pct &&
@@ -262,6 +294,7 @@ function buildSummary(level: RiskLevel, reasons: RiskReason[]): string {
     age: "it is brand new",
     trading: "sellers outnumber buyers",
     activity: "almost nobody trades it",
+    funding: "several big wallets were funded by the same source",
   };
   const parts = bad.map((f) => phrases[f]).filter(Boolean).slice(0, 3);
   if (level === "HIGH_RISK") {

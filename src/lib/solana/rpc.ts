@@ -12,11 +12,13 @@ const MAINNET = process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.
 export const DEVNET = process.env.SOLANA_DEVNET_RPC_URL?.trim() || "https://api.devnet.solana.com";
 
 export class RpcError extends Error {}
+/** The RPC provider is rate limiting us. Callers doing many requests should stop early. */
+export class RpcBusyError extends RpcError {}
 
 type CacheEntry = { at: number; value: unknown };
 const cache = new Map<string, CacheEntry>();
 
-export async function rpc<T>(method: string, params: unknown[] | Record<string, unknown>, opts: { url?: string; ttlS?: number } = {}): Promise<T> {
+export async function rpc<T>(method: string, params: unknown[] | Record<string, unknown>, opts: { url?: string; ttlS?: number; timeoutMs?: number } = {}): Promise<T> {
   const url = opts.url ?? MAINNET;
   const key = `${url}|${method}|${JSON.stringify(params)}`;
   const hit = cache.get(key);
@@ -29,7 +31,7 @@ export async function rpc<T>(method: string, params: unknown[] | Record<string, 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 12_000),
     });
   } catch (err) {
     console.error(`[rpc] ${method} not reachable:`, err instanceof Error ? err.message : err);
@@ -37,14 +39,18 @@ export async function rpc<T>(method: string, params: unknown[] | Record<string, 
   }
   if (res.status === 429) {
     console.error(`[rpc] ${method} rate limited (429)`);
-    throw new RpcError("Solana RPC is busy (rate limited). Try again in a minute.");
+    throw new RpcBusyError("Solana RPC is busy (rate limited). Try again in a minute.");
   }
   if (!res.ok) {
     // Status only: the RPC URL can contain an API key, so it is never logged.
     console.error(`[rpc] ${method} HTTP ${res.status}`);
     throw new RpcError(`Solana RPC error (${res.status}).`);
   }
-  const body = (await res.json()) as { result?: T; error?: { message?: string } };
+  const body = (await res.json()) as { result?: T; error?: { code?: number; message?: string } };
+  if (body.error?.code === 429 || body.error?.code === -32429) {
+    console.error(`[rpc] ${method} rate limited (${body.error.code})`);
+    throw new RpcBusyError("Solana RPC is busy (rate limited). Try again in a minute.");
+  }
   if (body.error) {
     // Provider details stay in the server log; callers get a plain message.
     console.error(`[rpc] ${method} failed:`, body.error.message ?? "unknown error");

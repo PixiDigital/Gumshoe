@@ -4,12 +4,15 @@ import {
   getCoinNews,
   getTokenData,
   getTokenInfo,
+  getPoolTrades,
   getTokenPools,
   getTopHolders,
   searchSolanaPools,
 } from "./coingecko/onchain";
 import type { Included, LaunchpadDetails, NewsItem, PoolResource, PoolsResponse } from "./coingecko/types";
+import { analyzeFunding, getCachedFunding } from "./funding";
 import { scoreToken, type RiskInput, type RiskResult } from "./risk/score";
+import type { FundingSummary } from "./solana/funding-parse";
 import { isSolanaAddress, normaliseQuery } from "./solana/address";
 
 export interface PoolSummary {
@@ -62,8 +65,39 @@ export interface TokenReport {
   priceChange: { h1: number | null; h6: number | null; h24: number | null };
   uniqueBuyers24h: number | null;
   uniqueSellers24h: number | null;
+  /** Who funded the largest wallets: counts only. Wallet-level detail is a paid feature (getFundingDetail). */
+  funding: FundingSummary | null;
   risk: RiskResult;
   checkedAt: string;
+}
+
+/**
+ * full: trace wallet funding now (time-limited, cached). cached: use a cached trace only.
+ * off: skip it (used when scoring many tokens at once).
+ */
+export type FundingMode = "full" | "cached" | "off";
+
+/** Pools younger than this, with few trades, are traced from their first buyers too. */
+const EARLY_POOL_HOURS = 24;
+const EARLY_POOL_MAX_TRADES = 300;
+
+async function earlyBuyers(pool: string | null, poolAgeHours: number | null, trades: number | null): Promise<string[]> {
+  if (!pool || poolAgeHours === null || poolAgeHours > EARLY_POOL_HOURS || trades === null || trades > EARLY_POOL_MAX_TRADES) return [];
+  try {
+    const res = await getPoolTrades(pool);
+    const buys = (res?.data ?? [])
+      .filter((t) => t.attributes.kind === "buy" && typeof t.attributes.tx_from_address === "string")
+      .sort((a, b) => Date.parse(a.attributes.block_timestamp) - Date.parse(b.attributes.block_timestamp));
+    const out: string[] = [];
+    for (const t of buys) {
+      const w = t.attributes.tx_from_address;
+      if (isSolanaAddress(w) && !out.includes(w)) out.push(w);
+      if (out.length >= 10) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 export class TokenNotFoundError extends Error {
@@ -118,7 +152,8 @@ function summarisePools(res: PoolsResponse | null, fallback: PoolResource[]): Po
     .sort((a, b) => (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0));
 }
 
-export async function buildReport(address: string): Promise<TokenReport> {
+export async function buildReport(address: string, opts: { funding?: FundingMode } = {}): Promise<TokenReport> {
+  const fundingMode = opts.funding ?? "full";
   let token;
   try {
     token = await getTokenData(address);
@@ -159,7 +194,11 @@ export async function buildReport(address: string): Promise<TokenReport> {
 
   const coinId = t.coingecko_coin_id ?? info?.data.attributes.coingecko_coin_id ?? null;
 
-  const newsRes = coinId ? await getCoinNews(coinId) : null;
+  // News and the wallet funding trace run at the same time.
+  const newsTask = (coinId ? getCoinNews(coinId) : Promise.resolve(null)).then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
 
   // Trading activity across all known pools.
   let buys: number | null = null;
@@ -191,11 +230,33 @@ export async function buildReport(address: string): Promise<TokenReport> {
   const top10 = owners.length ? sumPct(10) : num(ia?.holders?.distribution_percentage?.top_10);
   const top3 = owners.length >= 3 ? sumPct(3) : null;
 
+  const priceChange = num(topRaw?.attributes.price_change_percentage?.h24);
+
+  const tokenAddress = t.address ?? address;
+  const poolAgeHours = firstCreated ? (Date.now() - firstCreated) / 3_600_000 : null;
+  let funding: FundingSummary | null = null;
+  if (fundingMode !== "off") {
+    try {
+      const analysis =
+        fundingMode === "cached"
+          ? await getCachedFunding(tokenAddress)
+          : await analyzeFunding({
+              token: tokenAddress,
+              holders: owners.map((h) => ({ address: h.address, pct: h.pct })),
+              earlyBuyers: await earlyBuyers((busiestPool ?? topPool)?.address ?? null, poolAgeHours, buys !== null && sells !== null ? buys + sells : null),
+            });
+      funding = analysis?.summary ?? null;
+    } catch (err) {
+      console.error("[report] funding trace failed:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  const newsResult = await newsTask;
+  if (!newsResult.ok) throw newsResult.error;
+  const newsRes = newsResult.value;
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
   const news = newsRes ?? [];
   const recentNews = newsRes ? news.filter((n) => Date.parse(n.posted_at) >= weekAgo).length : null;
-
-  const priceChange = num(topRaw?.attributes.price_change_percentage?.h24);
 
   const input: RiskInput = {
     top10HolderPct: top10,
@@ -205,16 +266,17 @@ export async function buildReport(address: string): Promise<TokenReport> {
     honeypot: honeypotFlag(ia?.is_honeypot),
     liquidityUsd: liquidity,
     topPoolLiquidityUsd: topPool?.liquidityUsd ?? null,
-    poolAgeHours: firstCreated ? (Date.now() - firstCreated) / 3_600_000 : null,
+    poolAgeHours,
     buys24h: buys,
     sells24h: sells,
     volume24hUsd: num(t.volume_usd?.h24),
     priceChange24hPct: priceChange,
     recentNewsCount: recentNews,
+    funding,
   };
 
   return {
-    address: t.address ?? address,
+    address: tokenAddress,
     name: t.name,
     symbol: t.symbol,
     imageUrl: t.image_url && t.image_url !== "missing.png" ? t.image_url : (ia?.image_url ?? null),
@@ -252,6 +314,7 @@ export async function buildReport(address: string): Promise<TokenReport> {
     launchpad: ia?.launchpad_details ?? t.launchpad_details ?? null,
     news: news.slice(0, 8),
     newsChecked: newsRes !== null,
+    funding,
     risk: scoreToken(input),
     checkedAt: new Date().toISOString(),
   };

@@ -14,6 +14,8 @@ import { TokenAnalysis, TokenAnalysisLocked } from "@/components/analysis/TokenA
 import { analyzePool } from "@/lib/ta/server";
 import { Suspense } from "react";
 import { ShareActions } from "@/components/ShareActions";
+import { FundingSection, FundingSectionLocked } from "@/components/FundingSection";
+import { getCachedFunding, type FundingAnalysis } from "@/lib/funding";
 import { CheckGate } from "@/components/wallet/CheckGate";
 import { currentWallet, isShareCode, shareCode } from "@/lib/auth/session";
 import { hasChecked, isPaid } from "@/lib/meter";
@@ -103,6 +105,8 @@ export default async function ReportPage({ params, searchParams }: Params & { se
   const shared = !checked && typeof r !== "string" && isShareCode(r.address, typeof s === "string" ? s : undefined);
   const code = typeof r !== "string" && (checked || shared) ? shareCode(r.address) : null;
   const shareUrl = typeof r !== "string" ? (code ? `${reportUrl(r.address)}?s=${code}` : reportUrl(r.address)) : "";
+  // Wallet-level funding detail is a paid feature: it is only read (and sent) for the paid plan.
+  const funding = paid && checked && typeof r !== "string" ? await getCachedFunding(r.address).catch(() => null) : null;
 
   return (
     <>
@@ -116,7 +120,7 @@ export default async function ReportPage({ params, searchParams }: Params & { se
               : "We could not load data for this token right now. Please try again in a minute."}
           </div>
         ) : (
-          <Report r={r} paid={paid} checked={checked || shared} shared={shared} shareUrl={shareUrl} />
+          <Report r={r} paid={paid} checked={checked || shared} shared={shared} shareUrl={shareUrl} funding={funding} />
         )}
       </main>
       <Footer />
@@ -137,7 +141,21 @@ function SignalHead({ title, tone }: { title: string; tone: ReasonTone }) {
   );
 }
 
-function Report({ r, paid, checked, shared, shareUrl }: { r: TokenReport; paid: boolean; checked: boolean; shared: boolean; shareUrl: string }) {
+function Report({
+  r,
+  paid,
+  checked,
+  shared,
+  shareUrl,
+  funding,
+}: {
+  r: TokenReport;
+  paid: boolean;
+  checked: boolean;
+  shared: boolean;
+  shareUrl: string;
+  funding: FundingAnalysis | null;
+}) {
   const level = r.risk.level;
   const shareText = `I checked ${ticker(r.symbol)} on Gumshoe: ${r.risk.score}/100 ${LEVEL_LABEL[level]}. ${r.risk.reasons[0]?.text ?? ""}`;
   const topPool = r.pools[0];
@@ -341,6 +359,9 @@ function Report({ r, paid, checked, shared, shareUrl }: { r: TokenReport; paid: 
           </section>
         </div>
       ) : null}
+
+      {/* Who funded the largest wallets (detail is paid; the verdict is in the risk check above) */}
+      {checked && r.funding ? paid ? <FundingSection a={funding} /> : <FundingSectionLocked /> : null}
 
       {/* About + Where to trade */}
       <div className="grid-2">

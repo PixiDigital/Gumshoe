@@ -94,7 +94,7 @@ export async function buildWalletScan(address: string): Promise<WalletScan> {
 
   // Risk score for the biggest token positions (SOL itself is not scored).
   const toScore = rows.filter((r) => r.program !== "native" && r.valueUsd !== null && r.valueUsd > 0.5).slice(0, RISK_TOP_N);
-  const scored = await Promise.allSettled(toScore.map((r) => buildReport(r.mint)));
+  const scored = await Promise.allSettled(toScore.map((r) => buildReport(r.mint, { funding: "cached" })));
   scored.forEach((res, i) => {
     if (res.status === "fulfilled") toScore[i].risk = { score: res.value.risk.score, level: res.value.risk.level };
   });

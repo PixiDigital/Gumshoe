@@ -23,7 +23,7 @@ export const askTools = {
 
   check_token: tool({
     description:
-      "Run the Gumshoe risk check on one Solana token (by mint address). Returns score 0-100, level, reasons, holders, liquidity, creator powers, 24h trading, pools and recent news headlines.",
+      "Run the Gumshoe risk check on one Solana token (by mint address). Returns score 0-100, level, reasons, holders, who funded the largest wallets, liquidity, creator powers, 24h trading, pools and recent news headlines.",
     inputSchema: z.object({ address: z.string().describe("Solana token mint address") }),
     execute: async ({ address }) => {
       if (!isSolanaAddress(address)) return { error: "Not a valid Solana address. Use search_token first." };
@@ -42,6 +42,16 @@ export const askTools = {
           volume24hUsd: round(r.volume24hUsd, 0),
           trades24h: { buys: r.buys24h, sells: r.sells24h },
           holders: { count: r.holderCount, top10Pct: round(r.top10HolderPct), largest: r.topHolders.slice(0, 3).map((h) => round(h.pct)) },
+          walletFunding: r.funding
+            ? {
+                tracedWallets: r.funding.traced,
+                withKnownFunder: r.funding.withFunder,
+                largestGroupWithSameFunder: r.funding.largestGroup,
+                largestGroupFundedByBusyWallet: r.funding.largestBusyGroup,
+                newWalletsThisWeek: r.funding.freshWallets,
+                firstBuyersIncluded: r.funding.earlyBuyers,
+              }
+            : null,
           creatorPowers: { canMint: r.mintAuthority, canFreeze: r.freezeAuthority, honeypot: r.honeypot },
           firstPoolCreatedAt: r.firstPoolCreatedAt,
           pools: r.pools.slice(0, 3).map((p) => ({ dex: p.dex, liquidityUsd: round(p.liquidityUsd, 0) })),
