@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer, Header } from "@/components/Chrome";
 import { BuyPack } from "@/components/wallet/BuyPack";
-import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/meter";
+import { FREE_PER_DAY, GUEST_FREE_PER_DAY, TRACE_PER_DAY } from "@/lib/meter";
 import { PACKS, WALLET_SCAN_COST } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Pricing", description: "Free daily token checks, plus check packs paid on Solana." };
@@ -12,6 +12,7 @@ const FREE = [`${FREE_PER_DAY} token checks every day`, "Portfolio with live pro
 type Cell = string | boolean;
 const COMPARE: { feature: string; free: Cell; paid: Cell }[] = [
   { feature: "Token risk checks", free: `${FREE_PER_DAY} per day (${GUEST_FREE_PER_DAY} with no wallet)`, paid: `${FREE_PER_DAY} per day, then 1 credit each` },
+  { feature: "Track & trace: follow money, live tracking", free: `Free, ${TRACE_PER_DAY} traces a day`, paid: `Free, ${TRACE_PER_DAY} traces a day` },
   { feature: "Portfolio with live profit and loss", free: true, paid: true },
   { feature: "Explore, Learn and live news", free: true, paid: true },
   { feature: "Blinks on X and share cards", free: true, paid: true },

@@ -162,3 +162,45 @@ export async function alreadyUnlocked(viewer: Viewer, key: string): Promise<bool
 export async function markUnlocked(viewer: Viewer, key: string): Promise<void> {
   await markSeen(viewer.wallet ?? `ip:${viewer.ip}`, key);
 }
+
+/**
+ * Money traces are free for everyone for now, with or without a wallet, so anyone can follow
+ * stolen money. A daily cap per visitor (wallet or hashed IP) and per IP keeps one person from
+ * using up the data budget. Opening the same trace again the same day is free.
+ */
+export const TRACE_PER_DAY = 30;
+const TRACE_IP_CAP = 40;
+
+const tk = {
+  seen: (id: string) => `traceseen:${day()}:${id}`,
+  used: (id: string) => `traceused:${day()}:${id}`,
+  ip: (ip: string) => `traceip:${day()}:${ip}`,
+};
+
+export type TraceMeter = { ok: true; repeat: boolean; left: number } | { ok: false; left: 0 };
+
+/** Counts one new trace (or lets a repeat through). Call refundTrace if the trace then fails. */
+export async function meterTrace(viewer: Viewer, target: string): Promise<TraceMeter> {
+  const id = viewerId(viewer);
+  if (await kv.sismember(tk.seen(id), target)) {
+    const used = Number((await kv.get(tk.used(id))) ?? 0);
+    return { ok: true, repeat: true, left: Math.max(0, TRACE_PER_DAY - used) };
+  }
+  const used = await bump(tk.used(id));
+  const ipUsed = viewer.wallet ? await bump(tk.ip(viewer.ip)) : used;
+  if (used <= TRACE_PER_DAY && ipUsed <= TRACE_IP_CAP) {
+    await kv.sadd(tk.seen(id), target);
+    await kv.expire(tk.seen(id), DAY_TTL_S);
+    return { ok: true, repeat: false, left: Math.max(0, TRACE_PER_DAY - used) };
+  }
+  await kv.incrBy(tk.used(id), -1);
+  if (viewer.wallet) await kv.incrBy(tk.ip(viewer.ip), -1);
+  return { ok: false, left: 0 };
+}
+
+export async function refundTrace(viewer: Viewer, target: string): Promise<void> {
+  const id = viewerId(viewer);
+  await kv.srem(tk.seen(id), target).catch(() => false);
+  await kv.incrBy(tk.used(id), -1);
+  if (viewer.wallet) await kv.incrBy(tk.ip(viewer.ip), -1);
+}

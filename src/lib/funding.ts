@@ -161,6 +161,17 @@ async function traceWallet(ctx: Ctx, wallet: string): Promise<WalletFunding> {
   return result;
 }
 
+/** Who sent this wallet its first SOL (cached for a long time). Null when it cannot be found in time. */
+export async function firstFunder(wallet: string, budgetMs = 6_000): Promise<WalletFunding | null> {
+  const ctx: Ctx = { deadline: Date.now() + budgetMs, stopped: false, busyHits: 0 };
+  try {
+    return await traceWallet(ctx, wallet);
+  } catch (err) {
+    if (!(err instanceof OutOfTime)) console.error("[funding] first funder failed:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /** A funder with very many recent transactions: usually an exchange hot wallet or a bot. */
 async function isBusyWallet(ctx: Ctx, address: string): Promise<boolean> {
   const cached = await readJson<{ busy: boolean }>(KEY.busy(address));

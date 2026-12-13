@@ -93,6 +93,13 @@ function memCmd(cmd: Cmd): unknown {
       mem.set(key, { v: set, exp: e?.exp ?? null });
       return added;
     }
+    case "SREM": {
+      const e = live(key);
+      if (!e || !(e.v instanceof Set)) return 0;
+      let removed = 0;
+      for (const m of rest) if (e.v.delete(m)) removed++;
+      return removed;
+    }
     case "SISMEMBER": {
       const e = live(key);
       return e && e.v instanceof Set && e.v.has(rest[0]) ? 1 : 0;
@@ -136,6 +143,9 @@ export const kv = {
   },
   async sadd(key: string, member: string): Promise<boolean> {
     return Number(await run(["SADD", key, member])) === 1;
+  },
+  async srem(key: string, member: string): Promise<boolean> {
+    return Number(await run(["SREM", key, member])) === 1;
   },
   async sismember(key: string, member: string): Promise<boolean> {
     return Number(await run(["SISMEMBER", key, member])) === 1;
