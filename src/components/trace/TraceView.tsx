@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useWalletSession } from "@/components/wallet/WalletProvider";
 import { CopyPill } from "@/components/CopyPill";
 import { CrossChainView } from "./CrossChainView";
-import { MoneyMap } from "./MoneyMap";
+import { MoneyMap, type LiveMove } from "./MoneyMap";
 import { ScanView } from "./ScanView";
 import type { AssetInfo, Destination, FlowView, NodeStatus, ScanResult, TraceNode, TraceResult } from "@/lib/trace/engine";
 import { incidentFor } from "@/lib/trace/incidents";
@@ -132,10 +132,11 @@ function download(result: TraceResult) {
   URL.revokeObjectURL(url);
 }
 
-function Live({ address, start, assets: baseAssets }: { address: string; start: string | null; assets: Record<string, AssetInfo> }) {
+function Live({ address, start, assets: baseAssets, onMoves }: { address: string; start: string | null; assets: Record<string, AssetInfo>; onMoves: (m: LiveMove[]) => void }) {
   const [on, setOn] = useState(true);
   const [moves, setMoves] = useState<FlowView[]>([]);
   const [assets, setAssets] = useState(baseAssets);
+  const assetsRef = useRef(baseAssets);
   const [lastCheck, setLastCheck] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const after = useRef<string | null>(start);
@@ -159,13 +160,29 @@ function Live({ address, start, assets: baseAssets }: { address: string; start: 
       if (data.moves?.length) {
         setAssets((a) => ({ ...a, ...data.assets }));
         setMoves((m) => [...data.moves, ...m].slice(0, 50));
+        const known = (assetsRef.current = { ...assetsRef.current, ...data.assets });
+        onMoves(
+          data.moves
+            .filter((m) => m.counterparty && m.sent.length)
+            .map((m) => ({
+              id: m.signature,
+              from: address,
+              chain: "solana",
+              to: m.counterparty!,
+              toName: m.counterpartyLabel?.name ?? null,
+              toKind: m.counterpartyLabel?.kind ?? null,
+              amount: m.sent.slice(0, 2).map((x) => `${qty(x.amount)} ${known[x.asset]?.symbol ?? x.asset.slice(0, 4)}`).join(", "),
+              usd: m.usd,
+              time: m.time,
+            })),
+        );
         unseen.current += data.moves.length;
         document.title = `(${unseen.current}) New moves · Gumshoe trace`;
       }
     } catch {
       // Network hiccup: the next poll tries again.
     }
-  }, [address]);
+  }, [address, onMoves]);
 
   useEffect(() => {
     if (!on) return;
@@ -288,6 +305,14 @@ export function TraceView({ target, mode = null, at = null }: { target: string; 
   const [before, setBefore] = useState<string | null>(null);
   // A scan cut short by a slow RPC continues by itself a few times: what it read is cached.
   const autoMore = useRef(0);
+  // New moves found by live tracking (Solana and the other chain), drawn on the map as they come.
+  const [liveMoves, setLiveMoves] = useState<LiveMove[]>([]);
+  const addLive = useCallback((list: LiveMove[]) => {
+    setLiveMoves((prev) => {
+      const seen = new Set(prev.map((m) => m.id));
+      return [...list.filter((m) => !seen.has(m.id)), ...prev].slice(0, 30);
+    });
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -488,9 +513,9 @@ export function TraceView({ target, mode = null, at = null }: { target: string; 
         ) : null}
       </div>
 
-      <MoneyMap result={r} live />
+      <MoneyMap result={r} live moves={liveMoves} />
 
-      <Live address={r.root} start={r.newestSignature} assets={a} />
+      <Live address={r.root} start={r.newestSignature} assets={a} onMoves={addLive} />
 
       <section className="panel" aria-labelledby="dest-title">
         <div className="panel-title">
@@ -536,7 +561,7 @@ export function TraceView({ target, mode = null, at = null }: { target: string; 
         </p>
       </section>
 
-      {r.crossChain ? <CrossChainView cc={r.crossChain} /> : null}
+      {r.crossChain ? <CrossChainView cc={r.crossChain} onMoves={addLive} /> : null}
 
       <section className="panel" aria-labelledby="tree-title">
         <div className="panel-title">

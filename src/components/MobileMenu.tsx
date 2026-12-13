@@ -14,6 +14,7 @@ const MAIN = [
   { href: "/analysis", label: "Analysis" },
   { href: "/wallet", label: "Wallet scan" },
   { href: "/trace", label: "Track & trace" },
+  { href: "/watch", label: "Watch projects live" },
   { href: "/portfolio", label: "Portfolio" },
   { href: "/pricing", label: "Pricing" },
 ];

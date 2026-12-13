@@ -5,6 +5,7 @@ import { kv } from "@/lib/kv";
 import { LAMPORTS_PER_SOL, WSOL_MINT } from "@/lib/solana/holdings";
 import { getSolBalanceLamports, getWalletTokens, rpc, RpcBusyError } from "@/lib/solana/rpc";
 import { followBridges, type CrossChain } from "./crosschain";
+import { BIG_OUT_USD, rankSigners, scoreTx, type RankedSigner, type ScoredTx } from "./detect";
 import { labelFor, type Label } from "./labels";
 import { flowFor, recipientsOf, summarizeTx, totals, usdOf, SOL, type Amount, type Flow, type RawTransaction, type TxSummary } from "./parse";
 
@@ -595,19 +596,7 @@ export interface ScanResult {
 
 const SCAN_MAX_PAGES = 30;
 const SCAN_WINDOW_S = 600;
-const BIG_OUT_USD = 50_000;
-const BIG_GAIN_USD = 10_000;
-const FAILED_ATTEMPTS = 3;
 const NEW_WALLET_DAYS = 7;
-
-function omitTags<T extends { tags: unknown; weights: unknown }>(o: T): Omit<T, "tags" | "weights"> {
-  const copy: Partial<T> = { ...o };
-  delete copy.tags;
-  delete copy.weights;
-  return copy as Omit<T, "tags" | "weights">;
-}
-
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 export async function accountKind(address: string): Promise<"program" | "token" | "account"> {
   type Info = { value: { executable: boolean; data: unknown } | null };
@@ -675,77 +664,12 @@ export async function scanProject(target: string, opts: { before?: string | null
   const used = new Set<string>([SOL]);
   for (const s of summaries) for (const d of s.deltas) used.add(d.asset);
   const assets = await priceAssets([...used]);
-  const val = (asset: string, amount: number) => amount * (assets[asset]?.priceUsd ?? 0);
 
-  type Tagged = SuspectTx & { tags: Map<string, string>; weights: Map<string, number> };
-  const txs: Tagged[] = summaries.map((s) => {
-    const signer = s.feePayer;
-    // Net value change of the signer and of everyone else together. In a fair swap both are
-    // about zero (a pool gives one token and gets another); in an exploit the others lose.
-    let gainUsd = 0;
-    let othersUsd = 0;
-    const supply = new Map<string, number>();
-    for (const d of s.deltas) {
-      if (d.owner === signer) gainUsd += val(d.asset, d.amount);
-      else othersUsd += val(d.asset, d.amount);
-      supply.set(d.asset, (supply.get(d.asset) ?? 0) + d.amount);
-    }
-    const outUsd = Math.max(0, -othersUsd);
-    // One reason per kind, so a wallet's list stays short.
-    const tags = new Map<string, string>();
-    const weights = new Map<string, number>();
-    const flag = (key: string, text: string, weight: number) => {
-      tags.set(key, text);
-      weights.set(key, weight);
-    };
-    if (s.flashLoan) flag("flash", "flash loan", 3);
-    if (outUsd >= BIG_OUT_USD) flag("out", `others lost ${money(outUsd)} net`, outUsd >= 1_000_000 ? 5 : 3);
-    if (gainUsd >= BIG_GAIN_USD) flag("gain", `signer gained ${money(gainUsd)}`, gainUsd >= 100_000 ? 3 : 2);
-    for (const [asset, amount] of supply) {
-      if (asset === SOL || amount <= 0) continue;
-      const minted = val(asset, amount);
-      if (minted >= BIG_OUT_USD) flag(`mint:${asset}`, `${Math.round(amount).toLocaleString("en-US")} new ${assets[asset]?.symbol ?? "tokens"} minted (${money(minted)})`, 4);
-    }
-    const reasons = [...tags.values()];
-    if (s.failed) reasons.push("failed");
-    const score = [...weights.values()].reduce((a, b) => a + b, 0);
-    return { signature: s.signature, time: s.time, signer, failed: s.failed, flashLoan: s.flashLoan, reasons, score, gainUsd, outUsd, tags, weights };
-  });
-
-  // A wallet scores each reason once, at its strongest: a bot repeating flash loans is not ten times worse.
-  const bySigner = new Map<string, Suspect & { tags: Map<string, string>; weights: Map<string, number> }>();
-  for (const t of txs) {
-    if (!t.signer) continue;
-    const s = bySigner.get(t.signer) ?? { address: t.signer, label: labelFor(t.signer), score: 0, reasons: [], txs: 0, failed: 0, gainUsd: 0, firstTime: null, lastTime: null, ageDays: null, fundedBy: null, tags: new Map(), weights: new Map() };
-    s.txs++;
-    if (t.failed) s.failed++;
-    s.gainUsd += t.gainUsd;
-    if (t.time !== null) {
-      s.firstTime = s.firstTime === null ? t.time : Math.min(s.firstTime, t.time);
-      s.lastTime = s.lastTime === null ? t.time : Math.max(s.lastTime, t.time);
-    }
-    for (const [k, v] of t.tags) {
-      const w = t.weights.get(k) ?? 0;
-      if (!s.tags.has(k) || w > (s.weights.get(k) ?? 0)) {
-        s.tags.set(k, v);
-        s.weights.set(k, w);
-      }
-    }
-    bySigner.set(t.signer, s);
-  }
-  for (const s of bySigner.values()) {
-    s.score = [...s.weights.values()].reduce((a, b) => a + b, 0);
-    s.reasons = [...s.tags.values()];
-    if (s.tags.has("gain") && s.gainUsd >= BIG_GAIN_USD) s.reasons = s.reasons.map((r) => (r.startsWith("signer gained") ? `signer gained ${money(s.gainUsd)} in total` : r));
-    if (s.failed >= FAILED_ATTEMPTS) {
-      s.reasons.push(`${s.failed} failed attempts`);
-      s.score += 2;
-    }
-  }
-  let suspects: Suspect[] = [...bySigner.values()]
-    .filter((s) => s.score >= 3 && s.label?.kind !== "exchange")
-    .map(omitTags)
-    .sort((a, b) => b.score - a.score || b.gainUsd - a.gainUsd);
+  const txs = summaries.map((sum) => scoreTx(sum, (x) => assets[x]?.priceUsd ?? null, (x) => assets[x]?.symbol ?? "tokens"));
+  let suspects: Suspect[] = rankSigners(txs)
+    .filter((r) => r.score >= 3 && r.label?.kind !== "exchange")
+    .map((r) => ({ ...r, ageDays: null, fundedBy: null }));
+  const signerCount = new Set(txs.map((t) => t.signer).filter(Boolean)).size;
 
   // How old are the top suspects? A wallet funded days before an attack is a classic sign.
   await Promise.all(
@@ -781,12 +705,77 @@ export async function scanProject(target: string, opts: { before?: string | null
     suspects,
     txs: txs
       .filter((t) => t.score > 0)
-      .map(omitTags)
+      .map((t) => ({ signature: t.signature, time: t.time, signer: t.signer, failed: t.failed, flashLoan: t.flashLoan, reasons: t.reasons, score: t.score, gainUsd: t.gainUsd, outUsd: t.outUsd }))
       .sort((a, b) => b.score - a.score || (b.time ?? 0) - (a.time ?? 0))
       .slice(0, 60),
-    counts: { flashLoans: txs.filter((t) => t.flashLoan).length, failed: txs.filter((t) => t.failed).length, bigOutflows: txs.filter((t) => t.outUsd >= BIG_OUT_USD).length, signers: bySigner.size },
+    counts: { flashLoans: txs.filter((t) => t.flashLoan).length, failed: txs.filter((t) => t.failed).length, bigOutflows: txs.filter((t) => t.outUsd >= BIG_OUT_USD).length, signers: signerCount },
     assets,
   };
   await writeJson(scanKey(target, cacheId), result, partial ? 60 : cacheId ? 3_600 : 120);
   return result;
+}
+
+/* ---------- watching a project ---------- */
+
+export interface ProjectCheck {
+  /** Newest signature seen; the next check starts after it. */
+  newest: string | null;
+  listed: number;
+  read: number;
+  txs: ScoredTx[];
+  signers: (RankedSigner & { fundedBy: string | null; ageDays: number | null })[];
+  assets: Record<string, AssetInfo>;
+}
+
+/**
+ * Reads what happened on a project since the last check (or its latest transactions on the
+ * first one) and scores it. Used by the monitor, so it is short and bounded: a busy program
+ * is sampled, newest first, successful transactions before failed ones.
+ */
+export async function checkProject(target: string, since: string | null, opts: { budgetMs: number; maxRead: number }): Promise<ProjectCheck> {
+  const ctx: Ctx = { deadline: Date.now() + opts.budgetMs, busyHits: 0, stopped: false };
+  let sigs: SigInfo[] = [];
+  try {
+    sigs = await signatures(ctx, target, since ? 1000 : Math.max(opts.maxRead, 50), since ?? undefined);
+  } catch (err) {
+    if (!(err instanceof OutOfTime)) throw err;
+    return { newest: since, listed: 0, read: 0, txs: [], signers: [], assets: {} };
+  }
+  const ok = sigs.filter((x) => !x.err);
+  const bad = sigs.filter((x) => x.err);
+  const failedShare = Math.min(bad.length, Math.floor(opts.maxRead / 3));
+  const toRead = [...ok.slice(0, opts.maxRead - failedShare), ...bad.slice(0, failedShare)];
+  const summaries: TxSummary[] = [];
+  try {
+    await pool(toRead, CONCURRENCY, async (s) => {
+      const t = await txSummary(ctx, s.signature);
+      if (t) summaries.push(t);
+    });
+  } catch (err) {
+    if (!(err instanceof OutOfTime)) throw err;
+  }
+  const used = new Set<string>([SOL]);
+  for (const s of summaries) for (const d of s.deltas) used.add(d.asset);
+  const assets = await priceAssets([...used]);
+  const txs = summaries.map((sum) => scoreTx(sum, (x) => assets[x]?.priceUsd ?? null, (x) => assets[x]?.symbol ?? "tokens"));
+  const signers = rankSigners(txs)
+    .filter((r) => r.label?.kind !== "exchange" && r.address !== target)
+    .map((r) => ({ ...r, fundedBy: null as string | null, ageDays: null as number | null }));
+  // A fresh wallet behind a suspicious transaction is the strongest early sign: check the top one.
+  const top = signers.find((s) => s.score >= 6);
+  const left = ctx.deadline - Date.now() - 500;
+  if (top && left > 2_000) {
+    const f = await firstFunder(top.address, Math.min(5_000, left)).catch(() => null);
+    if (f?.status === "found" && f.funder) {
+      top.fundedBy = f.funder;
+      if (f.fundedAt && top.firstTime) {
+        top.ageDays = Math.max(0, (top.firstTime - f.fundedAt) / DAY);
+        if (top.ageDays <= NEW_WALLET_DAYS) {
+          top.reasons.push(top.ageDays < 1 ? "wallet funded the same day" : `wallet funded ${Math.round(top.ageDays)} days before`);
+          top.score += 2;
+        }
+      }
+    }
+  }
+  return { newest: sigs[0]?.signature ?? since, listed: sigs.length, read: summaries.length, txs, signers, assets };
 }

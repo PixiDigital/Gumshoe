@@ -31,7 +31,7 @@ async function rest(cmd: Cmd): Promise<unknown> {
 
 /* ---------- memory fallback ---------- */
 
-type Entry = { v: string | Set<string>; exp: number | null };
+type Entry = { v: string | Set<string> | string[]; exp: number | null };
 // Shared through globalThis: Next.js can load route handlers and pages as separate module copies.
 const g = globalThis as typeof globalThis & { __gumshoeKv?: Map<string, Entry> };
 g.__gumshoeKv ??= new Map<string, Entry>();
@@ -108,6 +108,31 @@ function memCmd(cmd: Cmd): unknown {
       const e = live(key);
       return e && e.v instanceof Set ? e.v.size : 0;
     }
+    case "SMEMBERS": {
+      const e = live(key);
+      return e && e.v instanceof Set ? [...e.v] : [];
+    }
+    case "LPUSH": {
+      const e = live(key);
+      const list = e && Array.isArray(e.v) ? e.v : [];
+      for (const m of rest) list.unshift(m);
+      mem.set(key, { v: list, exp: e?.exp ?? null });
+      return list.length;
+    }
+    case "LRANGE": {
+      const e = live(key);
+      if (!e || !Array.isArray(e.v)) return [];
+      const start = Number(rest[0]);
+      const stop = Number(rest[1]);
+      return e.v.slice(start, stop === -1 ? undefined : stop + 1);
+    }
+    case "LTRIM": {
+      const e = live(key);
+      if (!e || !Array.isArray(e.v)) return "OK";
+      const stop = Number(rest[1]);
+      e.v = e.v.slice(Number(rest[0]), stop === -1 ? undefined : stop + 1);
+      return "OK";
+    }
     default:
       throw new Error(`Unsupported KV command ${op}`);
   }
@@ -152,5 +177,18 @@ export const kv = {
   },
   async scard(key: string): Promise<number> {
     return Number(await run(["SCARD", key]));
+  },
+  async smembers(key: string): Promise<string[]> {
+    const r = await run(["SMEMBERS", key]);
+    return Array.isArray(r) ? r.map(String) : [];
+  },
+  /** Adds to the front of a list and keeps at most `keep` items. */
+  async lpushCapped(key: string, value: string, keep: number): Promise<void> {
+    await run(["LPUSH", key, value]);
+    await run(["LTRIM", key, 0, keep - 1]);
+  },
+  async lrange(key: string, start: number, stop: number): Promise<string[]> {
+    const r = await run(["LRANGE", key, start, stop]);
+    return Array.isArray(r) ? r.map(String) : [];
   },
 };

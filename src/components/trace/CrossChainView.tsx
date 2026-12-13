@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BridgeHop, CrossChain, EvmMove, EvmNode } from "@/lib/trace/crosschain";
+import type { LiveMove } from "./MoneyMap";
 
 /** What happened after the money left Solana: bridge payouts, the wallets on the other chain, their moves, live. */
 
@@ -94,7 +95,7 @@ function EvmTree({ node }: { node: EvmNode }) {
   );
 }
 
-function EvmLive({ wallet }: { wallet: EvmNode }) {
+function EvmLive({ wallet, onMoves }: { wallet: EvmNode; onMoves?: (m: LiveMove[]) => void }) {
   const [on, setOn] = useState(true);
   const [moves, setMoves] = useState<EvmMove[]>([]);
   const [lastCheck, setLastCheck] = useState<number | null>(null);
@@ -114,11 +115,28 @@ function EvmLive({ wallet }: { wallet: EvmNode }) {
       const data = (await res.json()) as { moves: EvmMove[]; newest: string | null };
       setLastCheck(Date.now());
       if (data.newest) after.current = data.newest;
-      if (data.moves?.length) setMoves((m) => [...data.moves, ...m].slice(0, 40));
+      if (data.moves?.length) {
+        setMoves((m) => [...data.moves, ...m].slice(0, 40));
+        onMoves?.(
+          data.moves
+            .filter((m) => m.dir === "out" && m.usd >= 1)
+            .map((m) => ({
+              id: `${m.hash}:${m.counterparty}:${m.symbol}`,
+              from: wallet.address,
+              chain: wallet.chain,
+              to: m.counterparty,
+              toName: m.label?.name ?? m.name,
+              toKind: m.label?.kind ?? null,
+              amount: `${m.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${m.symbol}`,
+              usd: m.usd,
+              time: m.time,
+            })),
+        );
+      }
     } catch {
       // Next poll tries again.
     }
-  }, [wallet.chain, wallet.address]);
+  }, [wallet.chain, wallet.address, onMoves]);
 
   useEffect(() => {
     if (!on) return;
@@ -198,7 +216,7 @@ function hopSummary(hops: BridgeHop[]) {
   return [...by.values()].sort((a, b) => b.usd - a.usd);
 }
 
-export function CrossChainView({ cc }: { cc: CrossChain }) {
+export function CrossChainView({ cc, onMoves }: { cc: CrossChain; onMoves?: (m: LiveMove[]) => void }) {
   const groups = hopSummary(cc.hops);
   const watch = [...cc.wallets, ...cc.wallets.flatMap((w) => w.children)].filter((w) => w.balance && w.balance.usd >= 1_000).sort((a, b) => b.balance!.usd - a.balance!.usd)[0] ?? cc.wallets[0];
   const ignored = (n: EvmNode): number => n.ignored + n.children.reduce((s, c) => s + ignored(c), 0);
@@ -272,7 +290,7 @@ export function CrossChainView({ cc }: { cc: CrossChain }) {
               Left out: {spam} zero-value or fake-token transfers to these wallets. Scammers send them from addresses that look like the real ones (&ldquo;address poisoning&rdquo;), so anyone copying an address from the history sends money to the scammer. Always compare the whole address.
             </p>
           ) : null}
-          {watch ? <EvmLive key={watch.address} wallet={watch} /> : null}
+          {watch ? <EvmLive key={watch.address} wallet={watch} onMoves={onMoves} /> : null}
           {cc.wallets.map((w) =>
             w.moves.length ? (
               <details key={`moves:${w.address}`}>

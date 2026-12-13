@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "watch-projects": {
+      "schedule": "* * * * *",
+      "path": "/api/watch/run",
+      "requestMethod": "GET"
+    },
+    "watch-daily": {
+      "schedule": "0 8 * * *",
+      "path": "/api/watch/daily",
+      "requestMethod": "GET"
+    }
+  }
+}

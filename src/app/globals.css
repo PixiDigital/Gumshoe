@@ -977,3 +977,27 @@ a:hover .map-box, a:focus-visible .map-box { stroke: var(--yellow); }
 .scan-incident { border-color: rgba(255, 93, 93, 0.5); }
 .scan-incident a.mono { word-break: break-all; }
 .input-sm { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); padding: 6px 10px; font: inherit; color-scheme: dark; }
+
+/* ---------- Watch: live projects and findings ---------- */
+.watch-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.watch-event { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: rgba(255, 255, 255, 0.02); display: grid; gap: 6px; animation: watch-in 0.4s ease-out; }
+@keyframes watch-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.lvl { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--text-2); white-space: nowrap; }
+.lvl-mid { color: var(--orange); border-color: rgba(255, 138, 61, 0.35); background: rgba(255, 138, 61, 0.08); }
+.lvl-high { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.4); background: rgba(255, 107, 107, 0.1); }
+.watch-table td { vertical-align: middle; }
+.watch-table .neg { color: var(--orange); }
+.watch-table .neg.strong { color: #ff6b6b; font-weight: 700; }
+.watch-table .pos { color: var(--green); }
+.watch-logo { border-radius: 50%; flex: none; }
+.watch-alert { border-color: rgba(240, 200, 80, 0.35); }
+@media (prefers-reduced-motion: reduce) { .watch-event, .map-node.tone-fresh { animation: none; } }
+.map-node.tone-fresh .map-box { stroke: var(--yellow); stroke-width: 2; fill: rgba(255, 197, 49, 0.12); }
+.map-node.tone-fresh { animation: watch-in 0.6s ease-out; }
+.map-edge.tone-fresh { stroke: var(--yellow); }
+@media (max-width: 640px) {
+  .watch-table .hide-sm { display: none; }
+  .watch-table td, .watch-table th { padding: 10px 6px; }
+  .watch-table .watch-logo { display: none; }
+  .watch-table td:last-child .actions { flex-direction: column; align-items: stretch; }
+}

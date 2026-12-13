@@ -7,7 +7,7 @@ import { WalletButton } from "./wallet/WalletButton";
 import { FREE_PER_DAY, GUEST_FREE_PER_DAY } from "@/lib/meter";
 
 
-type Section = "explore" | "top" | "perps" | "terminal" | "analysis" | "ask" | "wallet" | "trace" | null;
+type Section = "explore" | "top" | "perps" | "terminal" | "analysis" | "ask" | "wallet" | "trace" | "watch" | null;
 
 export function Header({ active = null }: { active?: Section }) {
   return (
@@ -35,6 +35,9 @@ export function Header({ active = null }: { active?: Section }) {
           </Link>
           <Link href="/trace" aria-current={active === "trace" ? "page" : undefined}>
             Trace
+          </Link>
+          <Link href="/watch" aria-current={active === "watch" ? "page" : undefined}>
+            Watch
           </Link>
           <LearnMenu />
         </nav>

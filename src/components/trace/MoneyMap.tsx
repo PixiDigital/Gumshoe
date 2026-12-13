@@ -26,10 +26,26 @@ const EXPLORER: Record<string, string> = {
 };
 const CHAIN_NAME: Record<string, string> = { solana: "Solana", ethereum: "Ethereum", optimism: "Optimism", base: "Base", arbitrum: "Arbitrum", polygon: "Polygon", bsc: "BNB Chain", avalanche: "Avalanche" };
 
-type Tone = "root" | "bridge" | "exchange" | "mixer" | "scam" | "holding" | "moved" | "service" | "muted";
+type Tone = "root" | "bridge" | "exchange" | "mixer" | "scam" | "holding" | "moved" | "service" | "muted" | "fresh";
+
+/** A move seen by live tracking after the trace was made: drawn on the map as it happens. */
+export interface LiveMove {
+  id: string;
+  /** The wallet that sent it (a wallet already on the map). */
+  from: string;
+  chain: string;
+  to: string;
+  toName: string | null;
+  toKind: string | null;
+  amount: string;
+  usd: number;
+  time: number | null;
+}
 
 interface MapNode {
   id: string;
+  /** The wallet or program behind the box, to hang live moves under it. */
+  addr: string;
   chain: string;
   title: string;
   line: string;
@@ -100,7 +116,7 @@ function solanaNode(n: TraceNode, assets: Record<string, AssetInfo>, bridges: Ma
       b.usd += n.usd;
       return null;
     }
-    const created = node({ id: `bridge:${n.label.name}`, chain: "solana", title: n.label.name, line: "", status: "money left Solana", tone: "bridge", href: `https://solscan.io/account/${n.address}`, here: false, usd: n.usd });
+    const created = node({ id: `bridge:${n.label.name}`, addr: n.address, chain: "solana", title: n.label.name, line: "", status: "money left Solana", tone: "bridge", href: `https://solscan.io/account/${n.address}`, here: false, usd: n.usd });
     bridges.set(n.label.name, created);
     return created;
   }
@@ -113,9 +129,10 @@ function solanaNode(n: TraceNode, assets: Record<string, AssetInfo>, bridges: Ma
     .slice(0, MAX_KIDS)
     .map((c) => solanaNode(c, assets, bridges))
     .filter((c): c is MapNode => c !== null);
-  if (n.otherCount > 0) kids.push(node({ id: `more:${n.address}`, chain: "solana", title: `+${n.otherCount} more`, line: usd(n.otherUsd), status: "smaller transfers", tone: "muted", href: null, here: false, usd: n.otherUsd }));
+  if (n.otherCount > 0) kids.push(node({ id: `more:${n.address}`, addr: "", chain: "solana", title: `+${n.otherCount} more`, line: usd(n.otherUsd), status: "smaller transfers", tone: "muted", href: null, here: false, usd: n.otherUsd }));
   return node({
     id: `sol:${n.address}:${n.depth}`,
+    addr: n.address,
     chain: "solana",
     title: n.label?.name ?? short(n.address),
     line: [amount, usd(n.usd)].filter(Boolean).join(" · "),
@@ -133,11 +150,12 @@ function evmNode(n: EvmNode, prices: CrossChain["prices"]): MapNode {
   const holds = Boolean(n.balance && n.balance.usd >= 1_000 && (n.status === "holding" || n.status === "moved" || n.status === "busy"));
   const native = n.chain === "polygon" ? "POL" : n.chain === "bsc" ? "BNB" : n.chain === "avalanche" ? "AVAX" : "ETH";
   const kids = n.children.slice(0, MAX_KIDS).map((c) => evmNode(c, prices));
-  if (n.otherCount > 0) kids.push(node({ id: `more:${n.chain}:${n.address}`, chain: n.chain, title: `+${n.otherCount} more`, line: usd(n.otherUsd), status: "smaller transfers", tone: "muted", href: null, here: false, usd: n.otherUsd }));
+  if (n.otherCount > 0) kids.push(node({ id: `more:${n.chain}:${n.address}`, addr: "", chain: n.chain, title: `+${n.otherCount} more`, line: usd(n.otherUsd), status: "smaller transfers", tone: "muted", href: null, here: false, usd: n.otherUsd }));
   const held = n.balance ? (n.balance.native >= 0.01 ? `${qty(n.balance.native)} ${native} (${usd(n.balance.usd)})` : usd(n.balance.usd)) : "";
   const status = holds ? `${n.status === "holding" ? "" : `${STATUS_TEXT[n.status] ?? n.status}, `}still holds ${held}` : STATUS_TEXT[n.status] ?? n.status;
   return node({
     id: `${n.chain}:${n.address}:${n.depth}`,
+    addr: n.address,
     chain: n.chain,
     title: n.label?.name ?? n.name ?? short(n.address),
     line: [n.received.slice(0, 2).map((r) => `${qty(r.amount)} ${r.symbol}`).join(", "), usd(n.usd)].filter(Boolean).join(" · "),
@@ -150,7 +168,48 @@ function evmNode(n: EvmNode, prices: CrossChain["prices"]): MapNode {
   });
 }
 
-export function buildMap(result: TraceResult): MapNode {
+function find(n: MapNode, addr: string): MapNode | null {
+  if (n.addr && n.addr.toLowerCase() === addr) return n;
+  for (const k of n.kids) {
+    const f = find(k, addr);
+    if (f) return f;
+  }
+  return null;
+}
+
+function ago(t: number | null): string {
+  if (!t) return "just now";
+  const s = Math.max(0, Math.round(Date.now() / 1000 - t));
+  return s < 90 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+}
+
+/** Hangs live moves under the wallet that sent them, newest first, marked as new. */
+function attachLive(root: MapNode, moves: LiveMove[]): void {
+  for (const m of [...moves].reverse()) {
+    const parent = find(root, m.from.toLowerCase());
+    if (!parent) continue;
+    const tone: Tone = m.toKind === "exchange" ? "exchange" : m.toKind === "bridge" ? "bridge" : m.toKind === "mixer" || m.toKind === "scam" ? "scam" : "fresh";
+    const href = m.chain === "solana" ? (m.toName ? `https://solscan.io/account/${m.to}` : `/trace?q=${m.to}`) : `${EXPLORER[m.chain] ?? EXPLORER.ethereum}/address/${m.to}`;
+    parent.kids.unshift(
+      node({
+        id: `live:${m.id}`,
+        addr: m.to,
+        chain: m.chain,
+        title: m.toName ?? short(m.to),
+        line: [m.amount, usd(m.usd)].filter(Boolean).join(" · "),
+        status: `NEW · ${ago(m.time)}${m.toKind === "exchange" ? " · at an exchange" : ""}`,
+        tone,
+        href,
+        here: tone === "fresh" && m.usd >= 1_000,
+        usd: m.usd,
+      }),
+    );
+    // The sender no longer holds what it just sent on.
+    if (parent.here && parent.tone !== "root") parent.status = `sent it on ${ago(m.time)}`;
+  }
+}
+
+export function buildMap(result: TraceResult, live: LiveMove[] = []): MapNode {
   const bridges = new Map<string, MapNode>();
   const root = solanaNode(result.tree, result.assets, bridges)!;
   root.tone = "root";
@@ -180,12 +239,13 @@ export function buildMap(result: TraceResult): MapNode {
       const chains = [...new Set(hops.map((h) => h.chain).filter(Boolean))].map((c) => CHAIN_NAME[c!] ?? c);
       b.line = `${hops.length} transfer${hops.length === 1 ? "" : "s"} · ${usd(hops.reduce((s, h) => s + h.sentUsd, 0) || b.usd)}`;
       b.status = chains.length ? `to ${chains.join(", ")}` : "money left Solana";
-      if (unknown.length) b.kids.push(node({ id: `unknown:${name}`, chain: "solana", title: `${unknown.length} not matched yet`, line: usd(unknown.reduce((s, h) => s + h.sentUsd, 0)), status: "open on the bridge's site", tone: "muted", href: unknown[0].trackUrl, here: false, usd: 0 }));
+      if (unknown.length) b.kids.push(node({ id: `unknown:${name}`, addr: "", chain: "solana", title: `${unknown.length} not matched yet`, line: usd(unknown.reduce((s, h) => s + h.sentUsd, 0)), status: "open on the bridge's site", tone: "muted", href: unknown[0].trackUrl, here: false, usd: 0 }));
     }
   }
   for (const b of bridges.values()) b.kids.sort((a, c) => c.usd - a.usd);
   // Bridges first: they carry most of the money in a hack.
   root.kids.sort((a, b) => (b.tone === "bridge" ? 1 : 0) - (a.tone === "bridge" ? 1 : 0) || b.usd - a.usd);
+  attachLive(root, live);
   return root;
 }
 
@@ -212,8 +272,8 @@ function layout(root: MapNode): { nodes: MapNode[]; edges: [MapNode, MapNode][];
   return { nodes, edges, cols, rows: row };
 }
 
-export function MoneyMap({ result, live }: { result: TraceResult; live: boolean }) {
-  const root = buildMap(result);
+export function MoneyMap({ result, live, moves = [] }: { result: TraceResult; live: boolean; moves?: LiveMove[] }) {
+  const root = buildMap(result, moves);
   if (!root.kids.length) return null;
   const { nodes, edges, cols, rows } = layout(root);
   const width = cols * COL - (COL - W) + 8;
@@ -228,6 +288,7 @@ export function MoneyMap({ result, live }: { result: TraceResult; live: boolean 
         </h2>
         <span className="muted tiny">
           Left to right, as the money moved. <span className="map-key key-here" /> money is here now
+          {moves.length ? ` · ${moves.length} new move${moves.length === 1 ? "" : "s"} added live` : ""}
           {live ? (
             <>
               {" "}
