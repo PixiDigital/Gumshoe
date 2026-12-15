@@ -44,6 +44,8 @@ More in the web app:
   - Anyone can add a project by its program, token or vault address, and get Telegram alerts with their own rules: level of suspicion, a minimum amount, a daily report.
   - The clearest cases can be posted to Gumshoe's X account (off by default).
   - On the money map, new moves found by live tracking appear by themselves, on Solana and on Ethereum.
+
+  <img src="docs/screenshots/app-watch.png" width="640" alt="Watch: live findings and the list of Solana projects with TVL, checks and Telegram alerts">
 - **Terminal**: every Solana pair, with trending (5m, 1h, 6h, 24h), new pairs, top volume, gainers, losers and most traded lists, search, and a page per pair with the chart, buys and sells per period and a live trades feed.
 - **Portfolio**: your holdings with live prices and profit or loss. Saved only in your browser.
 - **Analysis** (paid plan, free preview): a **Trend Scanner** that scores the 40 most traded Solana tokens on 15m, 1H, 4H, 1D and 1W; **technical analysis on every token** (RSI, MACD, ADX, Supertrend, EMA 20/50, Bollinger, volume, support and resistance, pivots, Fibonacci) with a 0–10 setup confidence in plain English; and a **Pump & Dump** detector for the biggest moves of the last hour.
@@ -89,6 +91,13 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (unit tests for the risk
 | `SOLANA_RPC_URL` | Mainnet RPC for wallet scans and the wallet funding trace. A DAS-capable provider also enables the NFT check. |
 | `SOLANA_DEVNET_RPC_URL` | Optional devnet RPC for payment verification. |
 | `GUMSHOE_TREASURY_DEVNET` | Public devnet wallet address that receives check-pack payments in USDC (into its USDC token account). Empty switches payments off. |
+| `RELAY_API_KEY` | Optional. Reads Relay bridge orders directly in Track & trace. Without it, Relay payouts are matched by time. |
+| `CRON_SECRET` | At least 16 random characters. The Watch schedules send it, and `/api/watch/run` and `/api/watch/daily` refuse requests without it. |
+| `WATCH_TX_PER_CHECK` | Optional. New transactions read per project on each Watch run (default 12). |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The Telegram bot that sends Watch alerts. Without them, alerts are off and the page says so. |
+| `TELEGRAM_WEBHOOK_SECRET` | Random secret given to Telegram's `setWebhook`. `/api/telegram` refuses updates without it. |
+| `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET` | Optional. X app keys (Read and Write) for posting the clearest Watch findings. |
+| `X_POST_ALERTS` | `on` turns X posts on (at most 8 a day). Off by default. |
 
 ## How CoinGecko API is used
 
@@ -165,7 +174,12 @@ src/lib/payments/        devnet check-pack payments and their verification
 src/lib/meter.ts         free daily checks and credits
 src/lib/ta/              technical indicators, trend scores, scanner and movers
 src/lib/terminal.ts      Terminal pair lists, pair details and trades
+src/lib/trace/           Track & trace: transaction summaries, project scan, scoring, bridges, labels
+src/lib/watch/           Watch: project list, monitor, alert rules, Telegram and X
+src/components/trace/    Track & trace views and the money map
+src/components/watch/    Watch page: live feed, project list, alert form
 src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
+vercel.json              Vercel Schedules for the Watch runs (every minute, daily report)
 ```
 
 ## Security
@@ -175,6 +189,7 @@ src/components/wallet/   connect dialog, wallet menu, gates, pay buttons
 - Sign-in asks the wallet to sign a readable message only. It cannot move funds. The only transaction Gumshoe ever asks for is a check-pack payment, which the user sees and approves in the wallet, and it currently runs on devnet.
 - Gumshoe never sees or stores private keys or seed phrases, and never makes trades. "Trade with Jupiter" is a plain link.
 - State-changing endpoints check the request origin. Sessions are HMAC-signed HttpOnly cookies. Without a wallet, 3 free checks a day are counted per IP, and all such visitors share one daily cap, so rotating IPs (VPNs) cannot run up unlimited checks. With a wallet, free checks are limited per wallet and per IP. IP addresses are stored only as salted hashes. Plan and credit checks run on the server.
+- Watch: the schedule endpoints need `CRON_SECRET` and the Telegram webhook needs its secret header, both compared in constant time. Telegram links are one-time codes that expire after an hour, and only private chats can subscribe. Adding a project and subscribing are rate-limited per IP and check the origin; exchange addresses are refused. Every alert says it is a signal to check, not proof.
 - The Blink stays free on every plan on purpose (it shows a summary and links to the full report), with its own rate limit. Ask Gumshoe needs the paid plan, checked on the server.
 
 ## Data attribution
