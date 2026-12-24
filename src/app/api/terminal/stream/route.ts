@@ -1,5 +1,6 @@
 import type { TrendingDuration } from "@/lib/coingecko/onchain";
 import { getExploreRows, type ExploreTab } from "@/lib/explore";
+import { isCrawler } from "@/lib/crawler";
 import { allowShared, clientKey } from "@/lib/rate-limit";
 import { isSolanaAddress } from "@/lib/solana/address";
 import { findVaults, vaultBalances, watchPools, type PoolHint, type VaultInfo } from "@/lib/solana/pool-stream";
@@ -21,11 +22,13 @@ type Target = { pool: string; hint: PoolHint | null };
  * The RPC key stays on the server; the browser only sees prices.
  */
 export async function GET(req: Request) {
-  if (!(await allowShared(`stream:${clientKey(req)}`, 20))) return Response.json({ error: "Too many requests." }, { status: 429 });
   const sp = new URL(req.url).searchParams;
   const headers = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", Connection: "keep-alive" };
   // Nothing to stream: tell the browser once, so it stays on the regular updates and does not retry.
   const unavailable = () => new Response(`retry: 600000\nevent: unavailable\ndata: {}\n\n`, { headers });
+  // Crawlers read the page itself; a stream would only stay open with nobody watching.
+  if (isCrawler(req.headers.get("user-agent"))) return unavailable();
+  if (!(await allowShared(`stream:${clientKey(req)}`, 20))) return Response.json({ error: "Too many requests." }, { status: 429 });
 
   let targets: Target[];
   const pool = sp.get("pool");
